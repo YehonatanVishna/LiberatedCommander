@@ -625,7 +625,6 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 			dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
 		TheMouse->setVisibility(TRUE);
 		notShown = FALSE;
-		TheTransitionHandler->setGroup("MainMenuDefaultMenu");
 		FirstTimeRunningTheGame = FALSE;
 	}
 	else

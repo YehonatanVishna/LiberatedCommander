@@ -996,31 +996,35 @@ def _window_transitions() -> str:
     ]
     out = _header("WindowTransitions")
     group_windows = {
-        "MainMenuDefaultMenu": ("MainMenu.wnd:MapBorder2", "FLASH", False),
-        "MainMenuDefaultMenuBack": ("MainMenu.wnd:MapBorder2", "FLASH", False),
-        "MainMenuDefaultMenuLogoFade": ("MainMenu.wnd:MapBorder2", "FLASH", False),
-        "MainMenuSinglePlayerMenu": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuSinglePlayerMenuBack": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuSinglePlayerMenuBackSkirmish": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuSinglePlayerMenuBackUS": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuSinglePlayerMenuBackChina": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuSinglePlayerMenuBackGLA": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuSinglePlayerMenuBackTraining": ("MainMenu.wnd:MapBorder", "FLASH", False),
-        "MainMenuMultiPlayerMenu": ("MainMenu.wnd:MapBorder1", "FLASH", False),
-        "MainMenuMultiPlayerMenuReverse": ("MainMenu.wnd:MapBorder1", "FLASH", False),
-        "MainMenuMultiPlayerMenuTransitionToNext": ("MainMenu.wnd:MapBorder1", "FLASH", False),
-        "MainMenuLoadReplayMenu": ("MainMenu.wnd:MapBorder3", "FLASH", False),
-        "MainMenuLoadReplayMenuBack": ("MainMenu.wnd:MapBorder3", "FLASH", False),
-        "MainMenuLoadReplayMenuBackTransition": ("MainMenu.wnd:MapBorder3", "FLASH", False),
-        "MainMenuDifficultyMenuBack": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuChina": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuChinaBack": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuGLA": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuGLABack": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuTraining": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuTrainingBack": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuUS": ("MainMenu.wnd:MapBorder4", "FLASH", False),
-        "MainMenuDifficultyMenuUSBack": ("MainMenu.wnd:MapBorder4", "FLASH", False),
+        "MainMenuDefaultMenu": ("MainMenu.wnd:MapBorder2", "FLASH", True),
+        "MainMenuDefaultMenuBack": ("MainMenu.wnd:MapBorder2", "FLASH", True),
+        "MainMenuDefaultMenuLogoFade": ("MainMenu.wnd:MapBorder2", "FLASH", True),
+        "MainMenuSinglePlayerMenu": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerMenuBack": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerMenuBackSkirmish": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerMenuBackUS": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerMenuBackChina": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerMenuBackGLA": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerMenuBackTraining": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerUSAMenuFromDiff": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerChinaMenuFromDiff": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerGLAMenuFromDiff": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuSinglePlayerTrainingMenuFromDiff": ("MainMenu.wnd:MapBorder", "FLASH", True),
+        "MainMenuMultiPlayerMenu": ("MainMenu.wnd:MapBorder1", "FLASH", True),
+        "MainMenuMultiPlayerMenuReverse": ("MainMenu.wnd:MapBorder1", "FLASH", True),
+        "MainMenuMultiPlayerMenuTransitionToNext": ("MainMenu.wnd:MapBorder1", "FLASH", True),
+        "MainMenuLoadReplayMenu": ("MainMenu.wnd:MapBorder3", "FLASH", True),
+        "MainMenuLoadReplayMenuBack": ("MainMenu.wnd:MapBorder3", "FLASH", True),
+        "MainMenuLoadReplayMenuBackTransition": ("MainMenu.wnd:MapBorder3", "FLASH", True),
+        "MainMenuDifficultyMenuBack": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuChina": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuChinaBack": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuGLA": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuGLABack": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuTraining": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuTrainingBack": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuUS": ("MainMenu.wnd:MapBorder4", "FLASH", True),
+        "MainMenuDifficultyMenuUSBack": ("MainMenu.wnd:MapBorder4", "FLASH", True),
         "MainMenuFade": ("MainMenu.wnd:MainMenuRuler", "FLASH", True),
     }
     for g in groups:
@@ -1141,19 +1145,19 @@ def _challenge_mode() -> str:
         "    StartsEnabled = Yes\n"
         "    BioNameString = GUI:FactionAlliedCoalition\n"
         "    PlayerTemplate = FactionAmerica\n"
-        "    Campaign = CAMPAIGN_COALITION\n"
+        "    Campaign = USA\n"
         "  End\n"
         "  GeneralPersona1\n"
         "    StartsEnabled = Yes\n"
         "    BioNameString = GUI:FactionIronSyndicate\n"
         "    PlayerTemplate = FactionChina\n"
-        "    Campaign = CAMPAIGN_SYNDICATE\n"
+        "    Campaign = China\n"
         "  End\n"
         "  GeneralPersona2\n"
         "    StartsEnabled = Yes\n"
         "    BioNameString = GUI:FactionDesertInsurgents\n"
         "    PlayerTemplate = FactionGLA\n"
-        "    Campaign = CAMPAIGN_INSURGENTS\n"
+        "    Campaign = GLA\n"
         "  End\n"
         "End\n"
     )
@@ -1176,7 +1180,7 @@ def _video() -> str:
 
 def _campaign() -> str:
     return _header("Campaign") + (
-        "Campaign CAMPAIGN_COALITION\n"
+        "Campaign USA\n"
         "  CampaignNameLabel = GUI:FactionAlliedCoalition\n"
         "  FirstMission = Mission1\n"
         "  PlayerFaction = FactionAmerica\n"
@@ -1186,7 +1190,7 @@ def _campaign() -> str:
         "    GeneralName = GUI:FactionAlliedCoalition\n"
         "  End\n"
         "End\n\n"
-        "Campaign CAMPAIGN_SYNDICATE\n"
+        "Campaign China\n"
         "  CampaignNameLabel = GUI:FactionIronSyndicate\n"
         "  FirstMission = Mission1\n"
         "  PlayerFaction = FactionChina\n"
@@ -1196,7 +1200,7 @@ def _campaign() -> str:
         "    GeneralName = GUI:FactionIronSyndicate\n"
         "  End\n"
         "End\n\n"
-        "Campaign CAMPAIGN_INSURGENTS\n"
+        "Campaign GLA\n"
         "  CampaignNameLabel = GUI:FactionDesertInsurgents\n"
         "  FirstMission = Mission1\n"
         "  PlayerFaction = FactionGLA\n"

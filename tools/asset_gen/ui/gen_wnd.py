@@ -374,7 +374,7 @@ def build_skirmish_game_options() -> WndDocument:
         "SkirmishGameOptionsMenuParent", (0, 0, 800, 600),
         color=THEME_BG_SOLID, border=THEME_BG_TRANS,
         sys_cb="SkirmishGameOptionsMenuSystem", inp_cb="SkirmishGameOptionsMenuInput",
-        draw_cb="W3DShellMenuSchemeDraw",
+        draw_cb="W3DGameWinDefaultDraw",
     ))
 
     root.add(doc.label("StaticTextTitle", (24, 16, 480, 50), "GUI:SkirmishTitle", font_size=20, font_bold=1, text_color=THEME_AMBER_HI))
@@ -527,7 +527,7 @@ def build_options_menu() -> WndDocument:
     doc = WndDocument("OptionsMenu.wnd", init_cb="OptionsMenuInit", update_cb="OptionsMenuUpdate", shutdown_cb="OptionsMenuShutdown")
     root = doc.add_root(doc.panel("OptionsMenuParent", (0, 0, 800, 600), color=THEME_BG_SOLID, border=THEME_BG_TRANS, sys_cb="OptionsMenuSystem", inp_cb="OptionsMenuInput"))
     root.add(doc.label("StaticTextTitle", (24, 14, 480, 48), "GUI:OptionsTitle", font_size=20, font_bold=1, text_color=THEME_AMBER_HI))
-    root.add(doc.label("LabelVersion", (640, 22, 776, 44), "GUI:Version", font_size=9, text_color=THEME_TEXT_DIM))
+    root.add(doc.label("LabelVersion", (460, 22, 776, 46), "GUI:Version", font_size=9, text_color=THEME_TEXT_DIM))
 
     # Left column: Display & Audio
     root.add(doc.label("LblRes", (28, 60, 160, 84), "GUI:Resolution", font_size=9))

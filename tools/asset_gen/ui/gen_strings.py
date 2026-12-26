@@ -32,6 +32,7 @@ def build_strings() -> Dict[str, str]:
     s["GUI:Version"] = f"v{roster.GAME_VERSION}"
     s["GUI:Legal"] = "OpenCommand: Vanguard — Open-Source Real-Time Strategy (GPLv3)."
     s["GUI:Empty"] = ""
+    s["GUI:Command&ConquerGenerals"] = ""
     s["GUI:AddCash"] = "+$%d"
     s["GUI:SubtractCash"] = "-$%d"
 
@@ -403,6 +404,103 @@ def build_strings() -> Dict[str, str]:
         "GeneralPowers": "Open Command Promotions and support powers.",
         "PlaceBeacon": "Alert allies by placing a map beacon.",
         "GameMenu": "Open the in-game menu (Esc).",
+    }.items():
+        s[f"TOOLTIP:{k}"] = v
+
+    # -----------------------------------------------------------------------
+    # Dynamic & Menu Dialog Strings (Skirmish, Options, LAN, Replay, Quit)
+    # -----------------------------------------------------------------------
+    for k, v in {
+        "AntiAliasing0": "Off",
+        "AntiAliasing1": "2x MSAA",
+        "AntiAliasing2": "4x MSAA",
+        "AntiAliasing3": "8x MSAA",
+        "???": "?",
+        "AreYouSureCopy": "Are you sure you want to copy this replay?",
+        "AreYouSureDelete": "Are you sure you want to delete this replay?",
+        "CantFindMap": "The selected map could not be found.",
+        "Closed": "Closed",
+        "Custom": "Custom",
+        "DeleteFile": "Delete File",
+        "EasyAI": "Easy AI",
+        "MediumAI": "Medium AI",
+        "HardAI": "Hard AI",
+        "ErrorStartingGame": "Unable to start the match.",
+        "ExitMission": "Exit Match",
+        "High": "High",
+        "Low": "Low",
+        "LastReplay": "Last Replay",
+        "NeedHumanPlayers": "At least one human player is required.",
+        "NetworkError": "Network Error",
+        "NoFileSelected": "No file selected.",
+        "None": "None",
+        "NotifiedStartIntent": "Player signaled ready to start.",
+        "OlderReplayVersion": "This replay was recorded with an older version.",
+        "OlderReplayVersionTitle": "Incompatible Replay",
+        "Open": "Open",
+        "Player": "Player",
+        "PlayerNoMap": "A player does not have the selected map.",
+        "PleaseSelectAFile": "Please select a file first.",
+        "QuitPopupMessage": "Are you sure you want to exit OpenCommand: Vanguard?",
+        "QuitPopupTitle": "Exit Game",
+        "QuitToDesktopConf": "Are you sure you want to exit to desktop?",
+        "RestartConfirmation": "Are you sure you want to restart this match?",
+        "RestartConfirmationTitle": "Restart Match",
+        "RestartMission": "Restart Match",
+        "SandboxMode": "Sandbox Mode",
+        "SandboxWarning": "No enemy opponents selected; launching in sandbox mode.",
+        "SocketError": "Socket Error",
+        "StartingMoneyFormat": "$%d",
+        "Surrender": "Surrender",
+        "SurrenderConfirmation": "Are you sure you want to surrender?",
+        "SurrenderConfirmationTitle": "Surrender",
+        "TooManyPlayers": "Too many players selected for this map.",
+        "WorldBuilderLoadFailed": "Unable to launch map editor.",
+    }.items():
+        s[f"GUI:{k}"] = v
+
+    for k, v in {
+        "0": "None",
+        "1": "Team 1",
+        "2": "Team 2",
+        "3": "Team 3",
+        "4": "Team 4",
+    }.items():
+        s[f"Team:{k}"] = v
+
+    for k, v in {
+        "Gold": "Gold",
+        "Red": "Red",
+        "Blue": "Blue",
+        "Green": "Green",
+        "Orange": "Orange",
+        "Cyan": "Cyan",
+        "Purple": "Purple",
+        "Pink": "Pink",
+        "Random": "Random",
+    }.items():
+        s[f"Color:{k}"] = v
+
+    for k, v in {
+        "ErrorNoGameSelected": "Please select a game to join.",
+        "NeedMorePlayers": "At least two players are required to start.",
+        "NeedMoreTeams": "At least two opposing teams are required to start.",
+        "TooManyPlayers": "Too many players for the selected map.",
+    }.items():
+        s[f"LAN:{k}"] = v
+
+    for k, v in {
+        "LANPlayer": "Select player type or AI difficulty.",
+        "LobbyPlayers": "Players currently in the lobby.",
+        "MapEasySuccess": "Completed on Easy difficulty.",
+        "MapMediumSuccess": "Completed on Medium difficulty.",
+        "MapHardSuccess": "Completed on Hard difficulty.",
+        "MapMaxBrutalSuccess": "Completed on Hard difficulty.",
+        "MapNoSuccess": "Not yet completed.",
+        "StartPosition": "Choose a starting location on the map.",
+        "StartPositionN": "Starting position %d",
+        "SupplyDock": "Supply Dock",
+        "TechBuilding": "Tech Structure",
     }.items():
         s[f"TOOLTIP:{k}"] = v
 

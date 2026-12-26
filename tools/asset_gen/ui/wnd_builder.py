@@ -106,6 +106,11 @@ class WndNode:
     create_h: int = 600
 
     def add(self, child: "WndNode") -> "WndNode":
+        if child.wtype == "USER" and child.sys_cb == "[None]":
+            if self.wnd_file == "MainMenu.wnd":
+                child.sys_cb = "PassSelectedButtonsToParentSystem"
+            else:
+                child.sys_cb = "PassMessagesToParentSystem"
         self.children.append(child)
         return child
 
@@ -191,7 +196,7 @@ class WndDocument:
         color: RGBA = THEME_BG,
         border: RGBA = THEME_BORDER,
         image: str = "NoImage",
-        draw_cb: str = "GameWinDefaultDraw",
+        draw_cb: str = "W3DGameWinDefaultDraw",
         inp_cb: str = "[None]",
         sys_cb: str = "[None]",
         style: str = "USER",
@@ -231,7 +236,7 @@ class WndDocument:
             draw_cb = "W3DGadgetPushButtonImageDraw"
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="PUSHBUTTON", rect=rect,
-            status=status, style="PUSHBUTTON", text=text, tooltip_text=tooltip,
+            status=status, style="PUSHBUTTON+MOUSETRACK", text=text, tooltip_text=tooltip,
             font_size=font_size, font_bold=font_bold,
             enabled_color=color, enabled_border=border, enabled_image=image,
             disabled_color=THEME_BG_DISABLED, disabled_border=THEME_BORDER, disabled_image=image,
@@ -275,7 +280,7 @@ class WndDocument:
     ) -> WndNode:
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="CHECKBOX", rect=rect,
-            status=status, style="CHECKBOX", text=text,
+            status=status, style="CHECKBOX+MOUSETRACK", text=text,
             enabled_color=THEME_BG_CTRL, enabled_border=THEME_BORDER,
             hilite_color=THEME_BG_HILITE, hilite_border=THEME_AMBER,
             inp_cb="GadgetCheckBoxInput", draw_cb="W3DGadgetCheckBoxDraw",
@@ -292,7 +297,7 @@ class WndDocument:
     ) -> WndNode:
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="RADIOBUTTON", rect=rect,
-            status=status, style="RADIOBUTTON", text=text,
+            status=status, style="RADIOBUTTON+MOUSETRACK", text=text,
             enabled_color=THEME_BG_CTRL, enabled_border=THEME_BORDER,
             hilite_color=THEME_BG_HILITE, hilite_border=THEME_AMBER,
             inp_cb="GadgetRadioButtonInput", draw_cb="W3DGadgetRadioButtonDraw",
@@ -313,7 +318,7 @@ class WndDocument:
     ) -> WndNode:
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="ENTRYFIELD", rect=rect,
-            status=status, style="ENTRYFIELD",
+            status=status, style="ENTRYFIELD+MOUSETRACK",
             enabled_color=(12, 16, 24, 245), enabled_border=THEME_BORDER,
             hilite_color=(18, 24, 36, 250), hilite_border=THEME_AMBER,
             inp_cb="GadgetTextEntryInput", draw_cb="W3DGadgetTextEntryDraw",
@@ -338,7 +343,7 @@ class WndDocument:
         drw = "W3DGadgetVerticalSliderDraw" if vertical else "W3DGadgetHorizontalSliderDraw"
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype=wtype, rect=rect,
-            status=status, style=wtype,
+            status=status, style=f"{wtype}+MOUSETRACK",
             enabled_color=(16, 22, 32, 240), enabled_border=THEME_BORDER,
             hilite_color=THEME_BG_HILITE, hilite_border=THEME_AMBER,
             inp_cb=inp, draw_cb=drw,
@@ -392,7 +397,7 @@ class WndDocument:
         )
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="SCROLLLISTBOX", rect=rect,
-            status=status, style="SCROLLLISTBOX",
+            status=status, style="SCROLLLISTBOX+MOUSETRACK",
             enabled_color=(12, 16, 24, 235), enabled_border=THEME_BORDER,
             hilite_color=(28, 38, 56, 245), hilite_border=THEME_AMBER,
             inp_cb="GadgetListBoxInput", draw_cb="W3DGadgetListBoxDraw",
@@ -422,7 +427,7 @@ class WndDocument:
     ) -> WndNode:
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="COMBOBOX", rect=rect,
-            status=status, style="COMBOBOX",
+            status=status, style="COMBOBOX+MOUSETRACK",
             enabled_color=THEME_BG_CTRL, enabled_border=THEME_BORDER,
             hilite_color=THEME_BG_HILITE, hilite_border=THEME_AMBER,
             inp_cb="GadgetComboBoxInput", draw_cb="W3DGadgetComboBoxDraw",
