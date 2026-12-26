@@ -133,7 +133,7 @@ class WndNode:
             f"{pad}  DRAWCALLBACK = \"{self.draw_cb}\";",
             f"{pad}  FONT = NAME: \"{self.font_name}\", SIZE: {self.font_size}, BOLD: {self.font_bold};",
         ]
-        if self.text is not None:
+        if self.text:
             lines.append(f"{pad}  TEXT = \"{self.text}\";")
         if self.tooltip_text is not None:
             lines.append(f"{pad}  TOOLTIPTEXT = \"{self.tooltip_text}\";")

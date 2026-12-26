@@ -1075,6 +1075,11 @@ static Bool parseText( const char *token, WinInstanceData *instData,
 		ptr++;
 	ptr++;  // skip the "
 	c = strtok( ptr, stringSeps );  // value
+	if( !c )
+	{
+		instData->m_textLabelString = AsciiString::TheEmptyString;
+		return TRUE;
+	}
 	if( strlen( c ) >= MAX_TEXT_LABEL )
 	{
 

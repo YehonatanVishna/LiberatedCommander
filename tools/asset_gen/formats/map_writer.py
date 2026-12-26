@@ -597,6 +597,18 @@ class MapBuilder:
         return map_path, tga_path, map_bytes
 
 
+def ascii_to_quoted_printable(value: str) -> str:
+    """Match AsciiStringToQuotedPrintable() in QuotedPrintable.cpp (non-alnum -> _XX)."""
+    out: List[str] = []
+    for byte in value.encode("latin-1", errors="replace"):
+        ch = chr(byte)
+        if ("0" <= ch <= "9") or ("A" <= ch <= "Z") or ("a" <= ch <= "z"):
+            out.append(ch)
+        else:
+            out.append(f"_{byte:02X}")
+    return "".join(out)
+
+
 def format_map_cache_entry(
     rel_map_path: str,
     map_bytes: bytes,
@@ -619,7 +631,7 @@ def format_map_cache_entry(
         is_multiplayer = num_players >= 2
 
     lines = [
-        f"MapCache {rel_map_path}",
+        f"MapCache {ascii_to_quoted_printable(rel_map_path)}",
         f"  fileSize = {len(map_bytes)}",
         f"  fileCRC = {crc}",
         f"  timestampLo = {timestamp_lo}",
