@@ -37,7 +37,11 @@
 #include "GameClient/ParticleSys.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/NetworkInterface.h"
+#ifdef RTS_HAS_MINIAUDIO
+#include "MiniaudioAudioDevice/MiniaudioAudioManager.h"
+#else
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 #include "Win32Device/Common/Win32LocalFileSystem.h"
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/GameLogic/W3DGameLogic.h"
@@ -110,7 +114,13 @@ inline Radar *Win32GameEngine::createRadar(Bool dummy)
 }
 inline AudioManager *Win32GameEngine::createAudioManager(Bool dummy)
 {
+#ifdef RTS_HAS_MINIAUDIO
+	if (dummy)
+		return NEW MiniaudioAudioManagerDummy;
+	return NEW MiniaudioAudioManager;
+#else
 	if (dummy)
 		return NEW MilesAudioManagerDummy;
 	return NEW MilesAudioManager;
+#endif
 }

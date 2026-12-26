@@ -1,5 +1,4 @@
 set(GAMEENGINEDEVICE_SRC
-    Include/MilesAudioDevice/MilesAudioManager.h
     Include/VideoDevice/Bink/BinkVideoPlayer.h
     Include/W3DDevice/Common/W3DConvert.h
     Include/W3DDevice/Common/W3DFunctionLexicon.h
@@ -88,7 +87,6 @@ set(GAMEENGINEDEVICE_SRC
     Include/Win32Device/GameClient/Win32DIKeyboard.h
     #Include/Win32Device/GameClient/Win32DIMouse.h
     Include/Win32Device/GameClient/Win32Mouse.h
-    Source/MilesAudioDevice/MilesAudioManager.cpp
     Source/VideoDevice/Bink/BinkVideoPlayer.cpp
     Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp
     Source/W3DDevice/Common/System/W3DRadar.cpp
@@ -217,8 +215,22 @@ target_link_libraries(corei_gameenginedevice_private INTERFACE
 target_link_libraries(corei_gameenginedevice_public INTERFACE
     corei_gameengine_public
     deps_bink
-    deps_miles
 )
+
+if(RTS_BUILD_OPTION_MINIAUDIO)
+    target_sources(corei_gameenginedevice_private INTERFACE
+        Include/MiniaudioAudioDevice/MiniaudioAudioManager.h
+        Source/MiniaudioAudioDevice/MiniaudioAudioManager.cpp
+    )
+    target_link_libraries(corei_gameenginedevice_public INTERFACE deps_miniaudio)
+    target_compile_definitions(corei_gameenginedevice_public INTERFACE RTS_HAS_MINIAUDIO)
+else()
+    target_sources(corei_gameenginedevice_private INTERFACE
+        Include/MilesAudioDevice/MilesAudioManager.h
+        Source/MilesAudioDevice/MilesAudioManager.cpp
+    )
+    target_link_libraries(corei_gameenginedevice_public INTERFACE deps_miles)
+endif()
 
 if(RTS_BUILD_OPTION_FFMPEG)
     find_package(FFMPEG REQUIRED)

@@ -610,7 +610,7 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 #if 0
 					::SetTextColor(dc, RGB(255,255,255));
 					::SetBkColor(dc, RGB(0,0,0));
-					::TextOut(dc, 30, 30, "Loading Command & Conquer Generals...", 37);
+					::TextOut(dc, 30, 30, "Loading OpenCommand: Vanguard...", 32);
 #endif
 					if (gLoadScreenBitmap!=nullptr) {
 						Int savContext = ::SaveDC(dc);
@@ -729,7 +729,7 @@ static Bool initializeAppWindows( HINSTANCE hInstance, Int nCmdShow, Bool runWin
 	gInitializing = true;
 
   HWND hWnd = CreateWindow( TEXT("Game Window"),
-                            TEXT("Command and Conquer Generals"),
+                            TEXT("OpenCommand: Vanguard"),
                             windowStyle,
 														(GetSystemMetrics( SM_CXSCREEN ) / 2) - (startWidth / 2), // original position X
 														(GetSystemMetrics( SM_CYSCREEN ) / 2) - (startHeight / 2),// original position Y

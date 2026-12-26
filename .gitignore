@@ -67,3 +67,7 @@ build.ninja
 ## Python
 __pycache__/
 *.pyc
+
+## Runtime logs
+DebugLogFile.txt
+*.log

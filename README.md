@@ -1,110 +1,81 @@
-[![GitHub Release](https://img.shields.io/github/v/release/TheSuperHackers/GeneralsGameCode?include_prereleases&sort=date&display_name=tag&style=flat&label=Release)](https://github.com/TheSuperHackers/GeneralsGameCode/releases)
-![GitHub milestone details](https://img.shields.io/github/milestones/progress-percent/TheSuperHackers/GeneralsGameCode/3)
-![GitHub milestone details](https://img.shields.io/github/milestones/progress-percent/TheSuperHackers/GeneralsGameCode/1)
-![GitHub milestone details](https://img.shields.io/github/milestones/progress-percent/TheSuperHackers/GeneralsGameCode/4)
-![GitHub milestone details](https://img.shields.io/github/milestones/progress-percent/TheSuperHackers/GeneralsGameCode/5)
-![GitHub milestone details](https://img.shields.io/github/milestones/progress-percent/TheSuperHackers/GeneralsGameCode/6)
+# OpenCommand: Vanguard
 
-[![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/bug?style=flat&label=Bug%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3ABug)
-[![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/enhancement?style=flat&label=Enhancement%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3AEnhancement)
-[![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/major?style=flat&label=Major%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3AMajor)
-[![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/critical?style=flat&label=Critical%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3ACritical)
-[![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/blocker?style=flat&label=Blocker%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3ABlocker)
+**OpenCommand: Vanguard** is an independent, clean-room, open-source 3D real-time strategy game built on the GPLv3-licensed RTS engine originally released by Electronic Arts Inc. and modernized by TheSuperHackers.
 
-# Welcome to the Generals Game Code Project
+Repository: <https://github.com/YehonatanVishna/Vanguard>
 
-GeneralsGameCode is a community-driven project aimed at fixing and improving the classic RTS game, *Command &
-Conquer: Generals* and its expansion *Zero Hour*. This repository contains the source code for both games, with a
-primary focus on *Zero Hour*.
+It runs **completely standalone with zero original retail game assets required**, featuring:
 
-Additionally, there is a complementary project repository for fixing and improving game data and assets such as
-INI scripts, GUI, AI, maps, models, textures, audio, localization. You can find it
-[here](https://github.com/TheSuperHackers/GeneralsGamePatch/) and contribute to it as well.
+- **Open-source audio backend**: [miniaudio](https://github.com/mackron/miniaudio) (MIT-0 / Public Domain) replaces the proprietary Miles Sound System (`RTS_BUILD_OPTION_MINIAUDIO=ON` by default).
+- **Clean-room original assets**: Procedurally synthesized 3D models (`.w3d`), textures/atlases (`.tga`), UI layouts (`.wnd`), cursors (`.ani`), localization (`.str`/`.csf`), sound effects, music, skirmish AI scripts (`.scb`), and maps licensed under **CC-BY-SA 4.0** (see [ASSETS_LICENSE.md](ASSETS_LICENSE.md)).
+- **Independent identity**: Standalone executable (`opencommand.exe`), dedicated window title, splash screen, registry key (`SOFTWARE\OpenCommand\Vanguard`), instance GUID, and user data directory (`OpenCommand Vanguard Data`).
 
-## Project Overview
+## Content Overview
 
-The game was originally developed using Visual Studio 6 and C++98. We've updated the code to be compatible with Visual
-Studio 2022 and C++20.
+- **3 Playable Factions**: **Allied Coalition**, **Iron Syndicate**, and **Desert Insurgents**
+- **Roster**: 32 buildings, 39 units, 35 weapons, 11 upgrades, 12 sciences, 11 special powers, 20 world objects, 48 animated cursors, and 6 terrain sets
+- **Maps**: 5 balanced Skirmish/Multiplayer maps (`Dustbowl_Valley`, `Emerald_Crossing`, `Frostline_Ridge`, `Iron_Metropolis`, `Six_Peaks_Basin`) plus the animated 3D Main Menu diorama (`ShellMapVanguard`)
+- **Complete UI & Audio**: 50 `.wnd` menu/HUD layouts and 144 synthesized audio/music tracks packed into 5 standalone `BIGF` archives
 
-The initial goal of this project is to fix critical bugs and implement improvements while maintaining compatibility with
-the original *Generals* version 1.08 and *Zero Hour* version 1.04. Once we can break retail compatibility, more fixes
-and features will be possible to implement.
+## Building
 
-## Current Focus and Future Plans
+### 1. Generate Clean-Room Assets
 
-Here's an overview of our current focus and future plans
-
-- **Modernizing the Codebase**: Transitioning to modern C++ standards and refactoring old code.
-- **Critical Bug Fixes**: Fixing game-breaking issues (e.g., fullscreen crash).
-- **Minor Bug Fixes**: Addressing minor bugs (e.g., UI issues, graphical glitches).
-- **Cross-Platform Support**: Adding support for more platforms (e.g., Linux, macOS).
-- **Engine Improvements**: Enhancing the game engine to improve performance and stability.
-- **Client-Side Features**: Enhancing the game's client with features such as an improved replay viewer and UI updates.
-- **Multiplayer Improvements**: Implementing a new game server and an upgraded matchmaking lobby.
-- **Tooling Improvements**: Developing new or improving existing tools for modding and game development.
-- **Community-Driven Improvements**: Once the community grows, we plan to incorporate more features, updates, and
-  changes based on player feedback.
-
-## Running the Game
-
-To run *Generals* or *Zero Hour* using this project, you need to have the original *Command & Conquer: Generals and Zero Hour* game
-installed. The easiest way to get it is through *Command & Conquer The Ultimate Collection*
-on [Steam](https://store.steampowered.com/bundle/39394). Once the game is ready, download the latest version of the
-project from [GitHub Releases](https://github.com/TheSuperHackers/GeneralsGameCode/releases), extract the necessary 
-files, and follow the instructions in the [Wiki](https://github.com/TheSuperHackers/GeneralsGameCode/wiki).
-
-
-## Joining the Community
-
-You can chat and discuss the development of the project on our [Discord channel](https://www.community-outpost.com/discord) to get the latest updates,
-report bugs, and contribute to the project!
-
-## Building the Game Yourself
-
-We provide support for building the project on Windows and Linux. For detailed build instructions, check the
-[Wiki](https://github.com/TheSuperHackers/GeneralsGameCode/wiki/build_guides), which includes guides for VS6, VS2022,
-Docker, CLion, and links to forks supporting additional versions.
-
-### Quick Start
-
-**Windows (Visual Studio 2022)**
 ```bash
-cmake --preset win32
-cmake --build build/win32 --config Release
+python3 tools/asset_gen/build_all.py
+python3 -m unittest discover -s tools/asset_gen/tests -v
 ```
 
-**Linux (via Docker)**
+This outputs loose assets to `build/vanguard_assets/` and the standalone distribution bundle (`*.big`, `data/cursors/*.ANI`, `Install_Final.bmp`) to `build/vanguard_dist/`.
+
+### 2. Build the Engine
+
+#### MinGW-w64 (32-bit Windows cross-compile)
+
 ```bash
-./scripts/docker-build.sh              # Build using Docker
-./scripts/docker-install.sh --detect # Install to your game
+cmake --preset mingw-w64-i686 \
+  -DRTS_BUILD_OPTION_MINIAUDIO=ON \
+  -DRTS_BUILD_ZEROHOUR=ON \
+  -DRTS_BUILD_GENERALS=OFF
+cmake --build build/mingw-w64-i686 --target z_generals -j$(nproc)
 ```
 
-### Dependency management
+The resulting executable is `build/mingw-w64-i686/GeneralsMD/opencommand.exe`.
 
-The repository uses a vcpkg manifest (`vcpkg.json`). Dependency versions come from the `builtin-baseline` commit
-recorded there, with per-port `overrides` when a specific version is required. Update the baseline to pick up new
-versions. GitHub Actions consumes these ports through a vcpkg binary cache backed by a NuGet feed on GitHub
-Packages, keyed by vcpkg's own ABI hashes, so the first CI build warms the feed and subsequent builds pull prebuilt
-binaries instead of re-compiling everything. Pull requests from forks restore from the feed but cannot write to it.
+#### Windows (Visual Studio 2022)
 
-### Profiling
+```bash
+cmake --preset win32 -DRTS_BUILD_OPTION_MINIAUDIO=ON
+cmake --build build/win32 --config Release --target z_generals
+```
 
-Tracy profiling is supported in the CMake presets `win32-profile`, `win32-vcpkg-profile` and `mingw-w64-i686-profile`.
-Use `tracy-profiler.exe` from [Tracy v0.13.1](https://github.com/wolfpld/tracy/releases/tag/v0.13.1).
-If you get an error when using Tracy, try removing `dbghelp.dll` from the game binary directory.
+### 3. Self-Contained Flatpak (Linux via Proton)
 
-## Contributing
+After generating `build/vanguard_dist/`:
 
-We welcome contributions to the project! If you’re interested in contributing, you need to have knowledge of C++. Join
-the developer chat on Discord for more information on how to get started. Please make sure to read our
-[Contributing Guidelines](CONTRIBUTING.md) before submitting a pull request. You can also check out 
-the [Wiki](https://github.com/TheSuperHackers/GeneralsGameCode/wiki) for more detailed documentation.
+```bash
+flatpak run org.flatpak.Builder --user --install --force-clean \
+  --state-dir=build/.flatpak-builder build/flatpak-build \
+  flatpak/io.github.yehonatanvishna.OpenCommandVanguard.yml
+```
 
+Run standalone (no retail files needed):
 
-## License & Legal Disclaimer
+```bash
+flatpak run io.github.yehonatanvishna.OpenCommandVanguard --check
+flatpak run io.github.yehonatanvishna.OpenCommandVanguard
+```
 
-EA has not endorsed and does not support this product. All trademarks are the property of their respective owners.
+### Runtime Flags
 
-This project is licensed under the [GPL-3.0 License](https://www.gnu.org/licenses/gpl-3.0.html), which allows you to
-freely modify and distribute the source code under the terms of this license. Please see [LICENSE.md](LICENSE.md) 
-for details.
+- `-nologo` / `-quickstart`: Skip the in-engine **OpenCommand: Vanguard** splash screen immediately.
+- `-win`: Launch in windowed mode.
+- `-xres <W> -yres <H>`: Set display resolution (e.g. `-xres 1280 -yres 720`).
+
+## Licensing & Legal Disclaimer
+
+- **Source code**: Licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. See [LICENSE.md](LICENSE.md) for the full text.
+- **Original assets**: Licensed under **Creative Commons Attribution-ShareAlike 4.0 (CC-BY-SA 4.0)**. See [ASSETS_LICENSE.md](ASSETS_LICENSE.md).
+- **Third-party audio**: `Dependencies/Miniaudio/miniaudio.h` is licensed under MIT-0 / Public Domain.
+
+OpenCommand: Vanguard is an independent open-source project. Electronic Arts Inc. has not endorsed and does not support this product. All trademarks are the property of their respective owners.

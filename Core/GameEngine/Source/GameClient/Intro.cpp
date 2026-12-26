@@ -1,6 +1,6 @@
 /*
-**	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 TheSuperHackers
+**	OpenCommand: Vanguard
+**	Copyright 2026 OpenCommand Project / TheSuperHackers
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -20,11 +20,9 @@
 #include "GameClient/Intro.h"
 
 #include "Common/FramePacer.h"
-#include "Common/GameLOD.h"
 
 #include "GameClient/Display.h"
 #include "GameClient/DisplayStringManager.h"
-#include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/Image.h"
@@ -33,7 +31,10 @@
 
 Intro::DisplayEntity::~DisplayEntity()
 {
-	TheDisplayStringManager->freeDisplayString(displayString);
+	if (displayString != nullptr && TheDisplayStringManager != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(displayString);
+	}
 }
 
 Intro::Intro()
@@ -42,21 +43,10 @@ Intro::Intro()
 	, m_waitUntilMs(0)
 	, m_fadeValue(0.0f)
 {
+	// Skip splash automatically under -quickstart / -nologo (which set m_playIntro = FALSE).
 	if (TheGlobalData->m_playIntro)
 	{
-		// Please be kind and do not remove the EA logo movie. This game was built by EA. It lasts just 3 seconds.
-		m_allowedStateFlags |= 1u << IntroState_EALogoMovie;
-		// Please be kind and do not remove the custom logo screen when building on top of the work of The Super Hackers.
-		m_allowedStateFlags |= 1u << IntroState_TheSuperHackersWait;
-		m_allowedStateFlags |= 1u << IntroState_TheSuperHackers;
-	}
-
-	if (TheGlobalData->m_playSizzle)
-	{
-		if (TheGlobalData->m_playIntro)
-			m_allowedStateFlags |= 1u << IntroState_SizzleMovieWait;
-
-		m_allowedStateFlags |= 1u << IntroState_SizzleMovie;
+		m_allowedStateFlags |= 1u << IntroState_VanguardSplash;
 	}
 }
 
@@ -75,17 +65,13 @@ void Intro::enterNextState()
 
 void Intro::update()
 {
-	if (!TheDisplay->isMoviePlaying() && m_waitUntilMs < timeGetTime())
+	if (m_waitUntilMs < timeGetTime())
 	{
 		enterNextState();
 
 		switch (m_currentState)
 		{
-		case IntroState_EALogoMovie: doEALogoMovie(); break;
-		case IntroState_TheSuperHackersWait: doAsyncWait(800); break;
-		case IntroState_TheSuperHackers: doTheSuperHackers(); break;
-		case IntroState_SizzleMovieWait: doAsyncWait(1000); break;
-		case IntroState_SizzleMovie: doSizzleMovie(); break;
+		case IntroState_VanguardSplash: doVanguardSplash(); break;
 		case IntroState_Done: doPostIntro(); break;
 		}
 	}
@@ -95,40 +81,22 @@ void Intro::draw()
 {
 	switch (m_currentState)
 	{
-		case IntroState_TheSuperHackers: drawDisplayEntities(); break;
+		case IntroState_VanguardSplash: drawDisplayEntities(); break;
 	}
 }
 
 Bool Intro::skipCurrentIntroStage()
 {
-	// Aborts waits, stops movies and skips waiting states
-
+	// Immediately skip the splash screen on click or keypress.
 	Bool isSkipping = !isDone();
-
 	m_waitUntilMs = 0;
 
-	switch (m_currentState)
+	if (m_currentState == IntroState_VanguardSplash)
 	{
-	case IntroState_EALogoMovie:
-	case IntroState_SizzleMovie:
-		TheDisplay->stopMovie();
 		enterNextState();
-		break;
-
-	case IntroState_TheSuperHackers:
-		enterNextState();
-		break;
 	}
 
 	return isSkipping;
-}
-
-void Intro::doEALogoMovie()
-{
-	if (TheGameLODManager && TheGameLODManager->didMemPass())
-		TheDisplay->playMovie("EALogoMovie");
-	else
-		TheDisplay->playMovie("EALogoMovie640");
 }
 
 struct DisplaySetting
@@ -154,66 +122,53 @@ struct DisplaySetting
 	Bool centered;
 };
 
-void Intro::doTheSuperHackers()
+void Intro::doVanguardSplash()
 {
 	std::vector<DisplaySetting> settings;
 
 	const Real resolutionScale = GlobalLanguage::getResolutionFontSizeScale(GlobalLanguage::ResolutionFontSizeMethod_Strict);
 	const Int screenWidth = TheDisplay->getWidth();
-	const Int screenHeight = TheDisplay->getHeight();
-	Int centerOffsetY = -(screenHeight * 0.05f);
+	Int centerOffsetY = -Int(90 * resolutionScale);
 
-	// "Consolas" is Windows Vista native, can be installed in 2000, XP
-
+	if (TheMappedImageCollection != nullptr && TheMappedImageCollection->findImageByName("VanguardLogo") != nullptr)
 	{
-		// Pretext
-		m_unicodeStrings[0] = TheGameText->FETCH_OR_SUBSTITUTE("CREDITS:CustomIntroPretext", L"Game improved by");
 		DisplaySetting setting;
-		setting.font = "Consolas";
-		setting.text = m_unicodeStrings[0].str();
-		setting.sizeY = 16;
-		centerOffsetY -= setting.sizeY * resolutionScale * 2;
+		setting.imageName = "VanguardLogo";
 		setting.centerOffsetY = centerOffsetY;
-		centerOffsetY += setting.sizeY * resolutionScale * 2;
-		setting.bold = false;
-		setting.centered = true;
+		setting.sizeX = 160;
+		setting.sizeY = 160;
 		settings.push_back(setting);
+		centerOffsetY += Int(176 * resolutionScale);
 	}
+	else
 	{
-		// Team name
+		centerOffsetY += Int(48 * resolutionScale);
+	}
+
+	{
 		DisplaySetting setting;
 		setting.font = "Consolas";
-		setting.text = L"THE SUPER HACKERS";
-		setting.sizeY = 32;
+		setting.text = L"OPENCOMMAND: VANGUARD";
+		setting.sizeY = 36;
 		setting.centerOffsetY = centerOffsetY;
-		centerOffsetY += setting.sizeY * resolutionScale * 2;
 		setting.bold = true;
 		setting.centered = true;
 		settings.push_back(setting);
+		centerOffsetY += Int(56 * resolutionScale);
 	}
-	if constexpr (false)
+
 	{
-		// Website
 		DisplaySetting setting;
 		setting.font = "Consolas";
-		setting.text = L"thesuperhackers.org";
-		setting.sizeY = 16;
+		setting.text = L"Open-Source RTS \x2022 GPLv3 Engine by EA / TheSuperHackers \x2022 Clean-Room Original Assets";
+		setting.sizeY = 14;
 		setting.centerOffsetY = centerOffsetY;
-		centerOffsetY += setting.sizeY * resolutionScale * 2;
 		setting.bold = false;
 		setting.centered = true;
 		settings.push_back(setting);
 	}
-	{
-		// China Hacker image
-		DisplaySetting setting;
-		setting.imageName = "SNHacker2_L";
-		setting.centerOffsetY = centerOffsetY;
-		setting.sizeX = (Int)(122 * 0.50f);
-		setting.sizeY = (Int)(98 * 0.50f);
-		settings.push_back(setting);
-	}
 
+	m_displayEntities.clear();
 	m_displayEntities.resize(settings.size());
 
 	for (size_t i = 0; i < m_displayEntities.size(); ++i)
@@ -223,7 +178,7 @@ void Intro::doTheSuperHackers()
 		e.sizeX = Int(s.sizeX * resolutionScale);
 		e.sizeY = Int(s.sizeY * resolutionScale);
 
-		if (s.text != nullptr)
+		if (s.text != nullptr && TheDisplayStringManager != nullptr && TheFontLibrary != nullptr)
 		{
 			e.displayString = TheDisplayStringManager->newDisplayString();
 			e.displayString->setText(s.text);
@@ -231,7 +186,7 @@ void Intro::doTheSuperHackers()
 			e.displayString->setWordWrap(screenWidth);
 		}
 
-		if (s.imageName != nullptr)
+		if (s.imageName != nullptr && TheMappedImageCollection != nullptr)
 		{
 			e.image = TheMappedImageCollection->findImageByName(s.imageName);
 		}
@@ -239,16 +194,8 @@ void Intro::doTheSuperHackers()
 		e.centerOffsetY = s.centerOffsetY;
 	}
 
-	doAsyncWait(3000);
+	doAsyncWait(2500);
 	m_fadeValue = 0.0f;
-}
-
-void Intro::doSizzleMovie()
-{
-	if (TheGameLODManager && TheGameLODManager->didMemPass())
-		TheDisplay->playMovie("Sizzle");
-	else
-		TheDisplay->playMovie("Sizzle640");
 }
 
 void Intro::doPostIntro()
@@ -265,9 +212,11 @@ void Intro::drawDisplayEntities()
 {
 	const Real alpha = 255.0f * std::clamp(m_fadeValue, 0.0f, 1.0f);
 	const Color color = GameMakeColor(255, 255, 255, (Int)alpha);
-	const Color dropColor = GameMakeColor(255, 255, 255, 0);
+	const Color dropColor = GameMakeColor(0, 0, 0, (Int)(alpha * 0.7f));
 	const Int screenWidth = TheDisplay->getWidth();
 	const Int screenHeight = TheDisplay->getHeight();
+
+	TheDisplay->drawFillRect(0, 0, screenWidth, screenHeight, GameMakeColor(10, 14, 20, 255));
 
 	for (size_t i = 0; i < m_displayEntities.size(); ++i)
 	{
@@ -293,16 +242,13 @@ void Intro::drawDisplayEntities()
 		}
 	}
 
-	// Note: Applies fade after drawing the text once because originally the text takes one draw update to 'settle in' first.
-
-	constexpr const Real fadeInMs = 500.f;
-	constexpr const Real fadeOutMs = 125.f;
+	constexpr const Real fadeInMs = 400.f;
+	constexpr const Real fadeOutMs = 250.f;
 
 	if (timeGetTime() + fadeOutMs > m_waitUntilMs)
 	{
 		if (m_fadeValue > 0.0f)
 		{
-			// Fade out
 			m_fadeValue -= TheFramePacer->getUpdateTime() * (1000.f / fadeOutMs);
 			if (m_fadeValue < 0.0f)
 				m_fadeValue = 0.0f;
@@ -310,7 +256,6 @@ void Intro::drawDisplayEntities()
 	}
 	else if (m_fadeValue < 1.0f)
 	{
-		// Fade in
 		m_fadeValue += TheFramePacer->getUpdateTime() * (1000.f / fadeInMs);
 		if (m_fadeValue > 1.0f)
 			m_fadeValue = 1.0f;

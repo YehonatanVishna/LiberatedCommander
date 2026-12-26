@@ -1,0 +1,242 @@
+app-id: io.github.yehonatanvishna.OpenCommandVanguard
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.mingw-w64
+command: opencommand
+
+add-extensions:
+  com.valvesoftware.Steam.CompatibilityTool:
+    directory: share/steam/compatibilitytools.d
+    subdirectories: true
+    version: stable
+    versions: stable;beta;test
+    autodelete: true
+    no-autodownload: true
+
+  org.freedesktop.Platform.Compat.i386:
+    directory: lib/i386-linux-gnu
+    version: '26.08'
+
+  org.freedesktop.Platform.GL32:
+    directory: lib/i386-linux-gnu/GL
+    version: '1.4'
+    versions: 26.08;26.08-extra;1.4
+    subdirectories: true
+    no-autodownload: true
+    add-ld-path: lib
+    merge-dirs: vulkan/icd.d;glvnd/egl_vendor.d;egl/egl_external_platform.d;OpenCL/vendors;lib/dri;lib/d3d;lib/gbm;vulkan/explicit_layer.d;vulkan/implicit_layer.d;vdpau
+    download-if: active-gl-driver
+    enable-if: active-gl-driver
+    autoprune-unless: active-gl-driver
+
+  org.freedesktop.Platform.VAAPI.Intel.i386:
+    directory: lib/i386-linux-gnu/dri/intel-vaapi-driver
+    version: '26.08'
+    versions: '26.08'
+    no-autodownload: true
+    add-ld-path: lib
+    download-if: have-intel-gpu
+    autoprune-unless: have-intel-gpu
+
+  org.freedesktop.Platform.VAAPI.nvidia.i386:
+    directory: i386/nvidia-vaapi-driver
+    version: '26.08'
+    versions: '26.08'
+    no-autodownload: true
+    add-ld-path: lib
+    download-if: have-kernel-module-nvidia
+    autoprune-unless: have-kernel-module-nvidia
+
+  org.freedesktop.Platform.codecs_extra.i386:
+    directory: lib/i386-linux-gnu/codecs-extra
+    version: 26.08-extra
+    add-ld-path: lib
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=pulseaudio
+  - --socket=wayland
+  - --socket=x11
+  - --device=all
+  - --allow=devel
+  - --allow=multiarch
+  - --allow=per-app-dev-shm
+  - --filesystem=xdg-documents
+  - --system-talk-name=org.freedesktop.UDisks2
+  - --system-talk-name=org.freedesktop.UPower
+  - --env=XDG_DATA_DIRS=/app/share:/usr/lib/extensions/vulkan/share:/usr/share:/usr/share/runtime/share:/run/host/user-share:/run/host/share
+  - --env=XDG_CONFIG_DIRS=/etc/xdg:/usr/lib/x86_64-linux-gnu/GL:/usr/lib/i386-linux-gnu/GL
+  - --env=GST_PLUGIN_SYSTEM_PATH=/app/lib/gstreamer-1.0:/app/lib32/gstreamer-1.0:/usr/lib/extensions/gstreamer-1.0:/usr/lib/x86_64-linux-gnu/codecs-extra/lib/gstreamer-1.0:/usr/lib/i386-linux-gnu/codecs-extra/lib/gstreamer-1.0:/usr/lib/x86_64-linux-gnu/gstreamer-1.0:/usr/lib/i386-linux-gnu/gstreamer-1.0
+  - --env=STEAM_COMPAT_DATA_PATH=/var/data/proton
+  - --env=STEAM_COMPAT_CLIENT_INSTALL_PATH=/var/data/steam-client
+  - --env=PROTON_DEBUG_DIR=/var/tmp
+
+modules:
+  - name: opencommand-vanguard
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/mingw-w64/bin
+      cflags: ''
+      cflags-override: true
+      cxxflags: ''
+      cxxflags-override: true
+      cppflags: ''
+      cppflags-override: true
+      ldflags: ''
+      ldflags-override: true
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      # Create extension mountpoint directories required by Proton CompatibilityTool and 32-bit GL/VAAPI/codecs
+      - mkdir -p /app/share/steam/compatibilitytools.d /app/lib/i386-linux-gnu /app/lib/i386-linux-gnu/GL /app/lib/i386-linux-gnu/dri/intel-vaapi-driver /app/i386/nvidia-vaapi-driver /app/lib/i386-linux-gnu/codecs-extra
+
+      # Wire offline pre-fetched lzhl and zlib into CMake without dirtying git status
+      - |
+        if [ -d .git/info ]; then
+          printf '_flatpak_*\n_vanguard_dist/\nbuild/\n' >> .git/info/exclude
+        fi
+        python3 - <<'PY'
+        from pathlib import Path
+
+        lzhl = Path("cmake/lzhl.cmake")
+        lzhl_txt = lzhl.read_text()
+        lzhl_old = """FetchContent_Populate(lzhl DOWNLOAD_EXTRACT_TIMESTAMP
+            GIT_REPOSITORY https://github.com/TheSuperHackers/lzhl-1.0
+            GIT_TAG        dfd96e2ca64adaddb35dd4ebadd6add7d5586783
+            SOURCE_DIR     ${LZHL_DIR}
+        )"""
+        assert lzhl_old in lzhl_txt, "lzhl.cmake FetchContent_Populate block mismatch"
+        lzhl.write_text(lzhl_txt.replace(
+            lzhl_old,
+            'file(MAKE_DIRECTORY "${LZHL_DIR}")\nfile(COPY "${CMAKE_SOURCE_DIR}/_flatpak_deps/lzhl/" DESTINATION "${LZHL_DIR}")',
+        ))
+
+        zlib = Path("cmake/zlib.cmake")
+        zlib_txt = zlib.read_text()
+        zlib_old = """FetchContent_Populate(zlib DOWNLOAD_EXTRACT_TIMESTAMP
+            GIT_REPOSITORY https://github.com/TheSuperHackers/zlib-1.1.4
+            GIT_TAG        ac753eee3990a2f592bd4807ff0b30ff572c2104
+            SOURCE_DIR     ${ZLIB_DIR}
+        )"""
+        assert zlib_old in zlib_txt, "zlib.cmake FetchContent_Populate block mismatch"
+        zlib.write_text(zlib_txt.replace(
+            zlib_old,
+            'file(MAKE_DIRECTORY "${ZLIB_DIR}")\nfile(COPY "${CMAKE_SOURCE_DIR}/_flatpak_deps/zlib/" DESTINATION "${ZLIB_DIR}")',
+        ))
+        PY
+        if [ -d .git ]; then
+          git update-index --assume-unchanged cmake/lzhl.cmake cmake/zlib.cmake || true
+        fi
+
+      # Configure OpenCommand: Vanguard with 32-bit MinGW-w64 toolchain and miniaudio backend
+      - |
+        cmake --preset mingw-w64-i686 \
+          -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+          -DCMAKE_FIND_ROOT_PATH=/usr/lib/sdk/mingw-w64/i686-w64-mingw32 \
+          -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+          -DFETCHCONTENT_SOURCE_DIR_DX8="$PWD/_flatpak_deps/dx8" \
+          -DFETCHCONTENT_SOURCE_DIR_GAMEMATH="$PWD/_flatpak_deps/gamemath" \
+          -DFETCHCONTENT_SOURCE_DIR_GAMESPY="$PWD/_flatpak_deps/gamespy" \
+          -DFETCHCONTENT_SOURCE_DIR_STB="$PWD/_flatpak_deps/stb" \
+          -DRTS_BUILD_OPTION_MINIAUDIO=ON \
+          -DRTS_BUILD_ZEROHOUR=ON \
+          -DRTS_BUILD_GENERALS=OFF \
+          -DRTS_BUILD_CORE_TOOLS=OFF \
+          -DRTS_BUILD_GENERALS_TOOLS=OFF \
+          -DRTS_BUILD_ZEROHOUR_TOOLS=OFF \
+          -DRTS_BUILD_CORE_EXTRAS=OFF \
+          -DRTS_BUILD_GENERALS_EXTRAS=OFF \
+          -DRTS_BUILD_ZEROHOUR_EXTRAS=OFF
+
+      # Compile OpenCommand: Vanguard (z_generals -> opencommand.exe)
+      - cmake --build build/mingw-w64-i686 --target z_generals -j"${FLATPAK_BUILDER_N_JOBS:-$(nproc)}"
+
+      # Build standalone d3dx8d.dll from min-dx8-sdk d3dx8.lib so D3DX8 calls work natively under Proton/DXVK
+      - |
+        i686-w64-mingw32-gcc -shared -O2 -static-libgcc \
+          _flatpak_pkg/d3dx8d_shim.s \
+          _flatpak_pkg/d3dx8d_shim.c \
+          _flatpak_pkg/d3dx8d.def \
+          _flatpak_deps/dx8/d3dx8.lib \
+          -ld3d8 -lgdi32 -luser32 -lmsvcrt \
+          -Wl,--enable-stdcall-fixup \
+          -o build/mingw-w64-i686/GeneralsMD/d3dx8d.dll
+
+      # Install standalone executable, runtime DLLs, and bundled clean-room assets into /app/share/opencommand
+      - install -Dm755 build/mingw-w64-i686/GeneralsMD/opencommand.exe /app/share/opencommand/opencommand.exe
+      - install -Dm755 build/mingw-w64-i686/GeneralsMD/d3dx8d.dll /app/share/opencommand/d3dx8d.dll
+      - install -Dm755 /usr/lib/sdk/mingw-w64/i686-w64-mingw32/bin/libwinpthread-1.dll /app/share/opencommand/libwinpthread-1.dll
+      - install -Dm644 _vanguard_dist/*.big -t /app/share/opencommand/
+      - install -Dm644 _vanguard_dist/Install_Final.bmp /app/share/opencommand/Install_Final.bmp
+      - install -Dm644 _vanguard_dist/data/cursors/*.ANI -t /app/share/opencommand/data/cursors/
+      - |
+        if [ -d .git ]; then
+          echo "OpenCommand: Vanguard ($(git describe --tags --always 2>/dev/null || echo 'v1.0.0'), commit $(git rev-parse --short HEAD 2>/dev/null || echo 'local'))" > /app/share/opencommand/build-info.txt
+        else
+          echo "OpenCommand: Vanguard (v1.0.0)" > /app/share/opencommand/build-info.txt
+        fi
+
+      # Install launcher, icons, desktop entry, AppStream metadata, and licenses
+      - install -Dm755 _flatpak_pkg/opencommand.sh /app/bin/opencommand
+      - python3 _flatpak_pkg/ico2png.py GeneralsMD/Code/Main/Generals.ico /app/share/icons/hicolor io.github.yehonatanvishna.OpenCommandVanguard
+      - install -Dm644 _flatpak_pkg/io.github.yehonatanvishna.OpenCommandVanguard.desktop /app/share/applications/io.github.yehonatanvishna.OpenCommandVanguard.desktop
+      - install -Dm644 _flatpak_pkg/io.github.yehonatanvishna.OpenCommandVanguard.metainfo.xml /app/share/metainfo/io.github.yehonatanvishna.OpenCommandVanguard.metainfo.xml
+      - install -Dm644 LICENSE.md /app/share/licenses/io.github.yehonatanvishna.OpenCommandVanguard/LICENSE.md
+      - install -Dm644 ASSETS_LICENSE.md /app/share/licenses/io.github.yehonatanvishna.OpenCommandVanguard/ASSETS_LICENSE.md
+
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - build
+      - type: dir
+        path: ../build/vanguard_dist
+        dest: _vanguard_dist
+      - type: git
+        url: https://github.com/TheSuperHackers/min-dx8-sdk.git
+        commit: 7bddff8c01f5fb931c3cb73d4aa8e66d303d97bc
+        dest: _flatpak_deps/dx8
+      - type: git
+        url: https://github.com/TheSuperHackers/GameMath.git
+        commit: 59f7ccd494f7e7c916a784ac26ef266f9f09d78d
+        dest: _flatpak_deps/gamemath
+      - type: git
+        url: https://github.com/TheSuperHackers/GamespySDK.git
+        commit: b1b77d8f1f30d289b4b4910d305a377f706a0bf7
+        dest: _flatpak_deps/gamespy
+      - type: git
+        url: https://github.com/TheSuperHackers/stb.git
+        commit: 5c205738c191bcb0abc65c4febfa9bd25ff35234
+        dest: _flatpak_deps/stb
+      - type: git
+        url: https://github.com/TheSuperHackers/lzhl-1.0.git
+        commit: dfd96e2ca64adaddb35dd4ebadd6add7d5586783
+        dest: _flatpak_deps/lzhl
+      - type: git
+        url: https://github.com/TheSuperHackers/zlib-1.1.4.git
+        commit: ac753eee3990a2f592bd4807ff0b30ff572c2104
+        dest: _flatpak_deps/zlib
+      - type: file
+        path: ico2png.py
+        dest: _flatpak_pkg
+      - type: file
+        path: opencommand.sh
+        dest: _flatpak_pkg
+      - type: file
+        path: d3dx8d_shim.s
+        dest: _flatpak_pkg
+      - type: file
+        path: d3dx8d_shim.c
+        dest: _flatpak_pkg
+      - type: file
+        path: d3dx8d.def
+        dest: _flatpak_pkg
+      - type: file
+        path: io.github.yehonatanvishna.OpenCommandVanguard.desktop
+        dest: _flatpak_pkg
+      - type: file
+        path: io.github.yehonatanvishna.OpenCommandVanguard.metainfo.xml
+        dest: _flatpak_pkg

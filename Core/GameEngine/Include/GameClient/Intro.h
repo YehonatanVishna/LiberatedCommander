@@ -1,6 +1,6 @@
 /*
-**	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 TheSuperHackers
+**	OpenCommand: Vanguard
+**	Copyright 2026 OpenCommand Project / TheSuperHackers
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -28,11 +28,7 @@ class Intro
 	enum IntroState
 	{
 		IntroState_Start,
-		IntroState_EALogoMovie,
-		IntroState_TheSuperHackersWait,
-		IntroState_TheSuperHackers,
-		IntroState_SizzleMovieWait,
-		IntroState_SizzleMovie,
+		IntroState_VanguardSplash,
 		IntroState_Done,
 	};
 
@@ -68,9 +64,7 @@ private:
 
 	void enterNextState();
 
-	void doEALogoMovie();
-	void doTheSuperHackers();
-	void doSizzleMovie();
+	void doVanguardSplash();
 	void doPostIntro();
 	void doAsyncWait(UnsignedInt milliseconds);
 
@@ -81,7 +75,6 @@ private:
 	IntroState m_currentState;
 	UnsignedInt m_allowedStateFlags;
 	UnsignedInt m_waitUntilMs;
-	UnicodeString m_unicodeStrings[1];
 	std::vector<DisplayEntity> m_displayEntities;
 	Real m_fadeValue;
 };

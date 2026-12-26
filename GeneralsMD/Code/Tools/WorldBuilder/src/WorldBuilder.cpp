@@ -75,7 +75,11 @@
 
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
+#ifdef RTS_HAS_MINIAUDIO
+#include "MiniaudioAudioDevice/MiniaudioAudioManager.h"
+#else
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 
 #include <io.h>
 #include "Win32Device/GameClient/Win32Mouse.h"
@@ -403,7 +407,11 @@ BOOL CWorldBuilderApp::InitInstance()
 	//  [2/11/2003]
 	ini.loadFileDirectory( "Data\\Scripts\\Scripts", INI_LOAD_OVERWRITE, nullptr );
 
+#ifdef RTS_HAS_MINIAUDIO
+	initSubsystem(TheAudio, (AudioManager*)new MiniaudioAudioManager());
+#else
 	initSubsystem(TheAudio, (AudioManager*)new MilesAudioManager());
+#endif
 	initSubsystem(TheVideoPlayer, (VideoPlayerInterface*)(new NullVideoPlayer()));
 	initSubsystem(TheModuleFactory, (ModuleFactory*)(new W3DModuleFactory()));
 	initSubsystem(TheSidesList, new SidesList());

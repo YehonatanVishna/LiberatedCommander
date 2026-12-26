@@ -7,7 +7,7 @@ endif()
 
 # Use a binary name that doesn't conflict with original game.
 set_target_file_info(z_generals
-    OUTPUT_NAME generalszh
+    OUTPUT_NAME opencommand
     OUTPUT_SUFFIX
     DESCRIPTION "Game App"
     ${rts_rc_file}

@@ -1013,10 +1013,10 @@ GlobalData::GlobalData()
 	m_defaultStructureRubbleHeight = 1.0f;
 	m_weaponBonusSet = newInstance(WeaponBonusSet);
 
-	m_shellMapName.set("Maps\\ShellMap1\\ShellMap1.map");
+	m_shellMapName.set("Maps\\ShellMapVanguard\\ShellMapVanguard.map");
 	m_shellMapOn =TRUE;
 	m_playIntro = TRUE;
-	m_playSizzle = TRUE;
+	m_playSizzle = FALSE;
 	m_loadScreenRender = FALSE;
 
 	m_keyboardDefaultScrollFactor = m_keyboardScrollFactor = 0.5f;
@@ -1385,8 +1385,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry()
 		if (!GetStringFromRegistry("", "UserDataLeafName", leafName))
 		{
 			// Use something, anything
-			// [MH] had to remove this, otherwise mapcache build step won't run... DEBUG_CRASH( ( "Could not find registry key UserDataLeafName; defaulting to \"Command and Conquer Generals Zero Hour Data\" " ) );
-			leafName = "Command and Conquer Generals Zero Hour Data";
+			leafName = "OpenCommand Vanguard Data";
 		}
 
 		myDocumentsDirectory.concat(leafName);

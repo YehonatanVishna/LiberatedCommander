@@ -16,6 +16,7 @@ add_subdirectory(Utility)
 add_subdirectory(ICU)
 add_subdirectory(Bink)
 add_subdirectory(Miles)
+add_subdirectory(Miniaudio)
 
 if (WIN32)
     add_subdirectory(DbgHelp)

@@ -619,10 +619,14 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 //	dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
 	if(FirstTimeRunningTheGame)
 	{
-		TheMouse->setVisibility(FALSE);
-
-		TheTransitionHandler->reverse("FadeWholeScreen");
-		FirstTimeRunningTheGame  = FALSE;
+		if(rule)
+			rule->winHide(FALSE);
+		if(dropDownWindows[DROPDOWN_MAIN])
+			dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
+		TheMouse->setVisibility(TRUE);
+		notShown = FALSE;
+		TheTransitionHandler->setGroup("MainMenuDefaultMenu");
+		FirstTimeRunningTheGame = FALSE;
 	}
 	else
 	{

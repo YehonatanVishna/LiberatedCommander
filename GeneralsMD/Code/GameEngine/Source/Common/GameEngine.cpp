@@ -730,6 +730,18 @@ void GameEngine::init()
 			RELEASE_CRASH(("Uncaught Exception during initialization."));
 
 	}
+	catch (const std::exception& e)
+	{
+		char buff[1024];
+		snprintf(buff, ARRAY_SIZE(buff), "Uncaught std::exception during initialization: %s", e.what());
+		RELEASE_CRASH((buff));
+	}
+	catch (UnsignedInt code)
+	{
+		char buff[256];
+		snprintf(buff, ARRAY_SIZE(buff), "Uncaught numeric exception during initialization: 0x%08X", code);
+		RELEASE_CRASH((buff));
+	}
 	catch (...)
 	{
 		RELEASE_CRASH(("Uncaught Exception during initialization."));

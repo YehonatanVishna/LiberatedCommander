@@ -423,7 +423,10 @@ UnsignedInt INI::load( AsciiString filename, INILoadType loadType, Xfer *pXfer )
 				{
 					DEBUG_CRASH( ("[LINE: %d - FILE: '%s'] Unknown block '%s'",
 														 getLineNum(), getFilename().str(), token ) );
-					throw INI_UNKNOWN_TOKEN;
+					char buff[1024];
+					snprintf(buff, ARRAY_SIZE(buff), "Unknown INI block '%s' in file '%s' (line %d: '%s')\n",
+						token, getFilename().str(), getLineNum(), currentLine.str());
+					throw INIException(buff);
 				}
 
 			}

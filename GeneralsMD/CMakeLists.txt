@@ -11,7 +11,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set(ZEROHOUR_FILEINFO_VERSION 1.4.601)
 
 set_common_file_info(
-    PRODUCT_NAME "Community C&C Generals Zero Hour"
+    PRODUCT_NAME "OpenCommand: Vanguard"
     VERSION ${ZEROHOUR_FILEINFO_VERSION}
 )
 

@@ -18,7 +18,7 @@
 #include "PreRTS.h"
 #include "GameClient/ClientInstance.h"
 
-#define GENERALS_GUID "685EAFF2-3216-4265-B047-251C5F4B82F3"
+#define GENERALS_GUID "9B4F2C1E-7A8D-4E3B-9C2F-1D6E8A0B5C74"
 
 namespace rts
 {
@@ -38,8 +38,8 @@ bool ClientInstance::initialize()
 		return true;
 	}
 
-	// Create a mutex with a unique name to Generals in order to determine if our app is already running.
-	// WARNING: DO NOT use this number for any other application except Generals.
+	// Create a mutex with a unique name to OpenCommand: Vanguard in order to determine if our app is already running.
+	// WARNING: DO NOT use this number for any other application except OpenCommand: Vanguard.
 	while (true)
 	{
 		if (isMultiInstance())
