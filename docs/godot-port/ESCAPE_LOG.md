@@ -104,4 +104,17 @@ Scope reviewed: 4 Phase 0 increment diff files (`INC-P0-A`..`INC-P0-D`), each re
    - `INC-P0-D` R3 reviewers returned clean / 1 minor (ASCII decimal grammar — fixed). `INC-P0-A`/`B` clean in R2.
    - Full `ci_phase0.py` and `verify_phase0.py` (9/9 unique gates) run green locally including live Godot 4.7.2 engine E2E (tick advance, pause freeze of tick+hash, resume, exit 0, zero error lines).
 
+## Entry 5 — Phase 1 Canary preparation & INC-C1 escapes (oracle locks & CORDIC underflow)
+
+1. **`cargo fmt --all` reflowed a hash-locked `.rs` oracle table (caught by `review_guard` `LOCKED_MANIFEST`):**
+   - `trig_table.rs` (257-entry sine table + 16 CORDIC constants) was generated with 8 values/row and its LF byte SHA-256 locked in `LOCKED_ORACLES.json`. Machine gate ran `cargo fmt --all` (orchestrator formatting step before `fmt --check`), which reflowed rows to 16 values/row — identical values, different bytes → `review_guard` failed `LOCKED_MANIFEST: locked file hash mismatch`. `git status` ran BEFORE `cargo fmt` in the script, masking that `cargo fmt` was the writer!
+   - **Process & code fixes:**
+     - Locked Rust `.rs` table files must emit **`#[rustfmt::skip]`** on each table const, and orchestrator must run `cargo fmt --all` BEFORE verifying `review_guard` hash locks when validating a `spec-oracle` commit (never trust `git status` taken before formatting).
+     - Added `test_c1_oracle.py` assertion requiring `#[rustfmt::skip]` count == 2 on `trig_table.rs`; Rule 4 updated. Locked text/JSON oracles (`.txt`/`.json`) are never touched by `rustfmt` (C1 `.txt` and C3 `.txt` vectors unaffected).
+2. **CORDIC `atan2` without input normalization loses 1798 Angle units (~10°) on extreme aspect ratios (caught by orchestrator pre-lock math test):**
+   - Raw Q16.16 CORDIC vectoring directly on `i32` raws had max angular error **1798 Angle units** on extreme pairs like `y = 2^31, x = 1` — `y >> i` right-shift underflowed to 0 so `y` never converged.
+   - **Fix verified BEFORE oracle lock:** shared power-of-two left-shift pre-normalization of both `x` and `y` placing highest bit of `max(|x|,|y|)` at bit **48** (`shift = 48 - msb` in `17..=48`, always positive left shift — scales both components by exact `2^shift`, preserves all ratio bits, max post-rotation magnitude `< 2^50` vs `i64::MAX` `9.2e18` so >13 bits of headroom). Error dropped from 1798 to **3 Angle units** on locked vectors (4 on 200k multi-magnitude stress corpus); locked tolerance predeclared `<= 8` Angle units. Lesson: pre-lock oracle self-tests must include extreme aspect ratios and non-degeneracy checks, not just typical-unit samples.
+3. **`u128` vs `i128` clamp type slip in spec-card pseudocode caught immediately by machine gate:**
+   - Card wrote `r.min(i128::from(i32::MAX))` where `r = isqrt_u128(...)` is `u128`; implementer copied it literally → `E0308` on machine gate (fix: `r.min(i32::MAX as u128)` in both code and card). Also `scripts/make_review_diff.py` and PowerShell quoting gotchas handled by using `git commit -F build/<msg>.txt` for multi-line commit messages with exact explicit staging lists.
+
 
