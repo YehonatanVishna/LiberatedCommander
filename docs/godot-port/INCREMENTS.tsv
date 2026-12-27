@@ -10,3 +10,4 @@ INC-C2	1	Pure Python TGA/PNG codecs + MappedImage .data slice	55471a44bb4a111a51
 INC-C3	1	lc-sim armor matrix & damage/health resolution	7309083d5737bdd6c2ab789061d466bb150ee4c4	596	12	63	0	84305	3	16	1	0	landed
 INC-P1-A	1	Standalone W3D reader and deterministic glTF 2.0 GLB exporter	085767acda1eb847dfc18b8adcca743a5ebfa202	2224	12	63	0	84305	3	30	0	0	landed
 INC-P1-B	1	Cursors, batch textures, audio events, and fonts/licenses exporters	914d0dd98b494a8fa4d223153160cf5025915137	1815	9	63	0	84305	3	24	0	0	landed
+INC-P1-C	1	15 gameplay, UI, AI, and localization .data tables exporter	f928d731775af53744842b74d70e526505a9c65c	2620	3	63	0	84305	3	44	0	0	landed
