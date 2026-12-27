@@ -196,7 +196,7 @@ def encode_tga_ref(
 # ---------------------------------------------------------------------------
 
 COORDS_RE = re.compile(
-    r"\s*Left\s*:\s*(-?[0-9]+)\s+Top\s*:\s*(-?[0-9]+)\s+Right\s*:\s*(-?[0-9]+)\s+Bottom\s*:\s*(-?[0-9]+)\s*",
+    r"\s*Left\s*:\s*(-?[0-9]{1,10})\s+Top\s*:\s*(-?[0-9]{1,10})\s+Right\s*:\s*(-?[0-9]{1,10})\s+Bottom\s*:\s*(-?[0-9]{1,10})\s*",
     re.IGNORECASE,
 )
 STEM_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
@@ -345,7 +345,7 @@ def parse_mapped_images_ref(
 
 
 def data_json_ref(entries: List[Dict[str, object]]) -> str:
-    return json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
 
 
 # ---------------------------------------------------------------------------
@@ -517,6 +517,21 @@ def build_oracle_payloads() -> Dict[str, bytes]:
             "expected_rgba_hex": bytes(rgba_out).hex(),
         })
 
+    # PNG valid PLTE positive (ignored suggested palette on truecolor RGB, valid structure):
+    rgb_ihdr = struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)
+    rgb_scan = (b"\x00" + bytes([10, 20, 30, 40, 50, 60])) * 2
+    rgb_idat = png_chunk(b"IDAT", zlib.compress(rgb_scan))
+    rgb_sig_ihdr = b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", rgb_ihdr)
+    rgb_iend = png_chunk(b"IEND", b"")
+    expected_rgb_rgba = bytes([10, 20, 30, 255, 40, 50, 60, 255] * 2)
+    png_cases.append({
+        "name": "png_rgb_valid_plte_suggested_palette_accepted",
+        "width": 2,
+        "height": 2,
+        "png_hex": (rgb_sig_ihdr + png_chunk(b"PLTE", bytes([255, 0, 0, 0, 255, 0, 0, 0, 255])) + rgb_idat + rgb_iend).hex(),
+        "expected_rgba_hex": expected_rgb_rgba.hex(),
+    })
+
     # PNG negative cases (each must raise PngDecodeError).
     valid_png = canonical_png_ref(4, 4, gradient_rgba(4, 4, 5))
     # Locate IHDR CRC offset: 8 sig + 4 len + 4 'IHDR' + 13 data = byte 29..33
@@ -554,6 +569,11 @@ def build_oracle_payloads() -> Dict[str, bytes]:
         {"name": "ihdr_length_not_13", "png_hex": (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBB", 2, 2, 8, 6)) + png_chunk(b"IEND", b"")).hex()},
         {"name": "invalid_filter_type_5", "png_hex": (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(b"\x05\x01\x02\x03\x04")) + png_chunk(b"IEND", b"")).hex()},
         {"name": "trns_alpha_key_unsupported_rejected", "png_hex": (make_png(2, 2, gradient_rgba(2, 2, 3), color_type=2)[:33] + png_chunk(b"tRNS", struct.pack(">HHH", 10, 20, 30)) + make_png(2, 2, gradient_rgba(2, 2, 3), color_type=2)[33:]).hex()},
+        {"name": "plte_length_zero_rejected", "png_hex": (rgb_sig_ihdr + png_chunk(b"PLTE", b"") + rgb_idat + rgb_iend).hex()},
+        {"name": "plte_length_1_not_multiple_of_3", "png_hex": (rgb_sig_ihdr + png_chunk(b"PLTE", b"\x01") + rgb_idat + rgb_iend).hex()},
+        {"name": "plte_771_bytes_257_entries_over_768_cap", "png_hex": (rgb_sig_ihdr + png_chunk(b"PLTE", bytes(771)) + rgb_idat + rgb_iend).hex()},
+        {"name": "plte_after_idat_rejected", "png_hex": (rgb_sig_ihdr + rgb_idat + png_chunk(b"PLTE", bytes([1, 2, 3])) + rgb_iend).hex()},
+        {"name": "plte_duplicate_rejected", "png_hex": (rgb_sig_ihdr + png_chunk(b"PLTE", bytes([1, 2, 3])) + png_chunk(b"PLTE", bytes([4, 5, 6])) + rgb_idat + rgb_iend).hex()},
     ]
     _ = corrupt_idat_data
 
@@ -650,6 +670,8 @@ def build_oracle_payloads() -> Dict[str, bytes]:
         ("windows_reserved_device_stem_lpt1", "MappedImage B\n  Texture = lpt1.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
         ("available_dims_float_value_rejected", base_good, {"a.png": [32.0, 32]}),
         ("available_dims_bool_value_rejected", base_good, {"a.png": [True, 32]}),
+        ("coords_left_25_digits_over_10_cap", "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:" + "9" * 25 + " Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("coords_left_20_leading_zeros_over_10_cap", "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:" + "0" * 19 + "1 Top:0 Right:16 Bottom:16\nEnd\n", None),
     ]
     mi_negative = []
     for name, ini_text, avail in mi_neg_specs:

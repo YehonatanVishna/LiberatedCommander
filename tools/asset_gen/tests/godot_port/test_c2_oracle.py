@@ -19,10 +19,10 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 EXPECTED_C2_COUNTS = {
     "tga_cases": 11,
     "tga_negative": 18,
-    "png_cases": 2,
-    "png_negative": 20,
+    "png_cases": 3,
+    "png_negative": 25,
     "mi_positive": 6,
-    "mi_negative": 25,
+    "mi_negative": 27,
 }
 
 MAX_DIM = 16384
@@ -46,6 +46,7 @@ def independent_decode_png(raw: bytes) -> bytes:
     pos = 8
     n = len(raw)
     seen_ihdr = False
+    seen_plte = False
     seen_idat = False
     idat_closed = False
     seen_iend = False
@@ -94,12 +95,17 @@ def independent_decode_png(raw: bytes) -> bytes:
             seen_idat = True
             idat_parts.append(data)
             continue
+        if ctype == b"PLTE":
+            if seen_plte or seen_idat or length == 0 or length % 3 != 0 or length > 768:
+                raise ValueError("invalid PLTE length or placement")
+            seen_plte = True
+            continue
         if seen_idat:
             idat_closed = True
         if ctype == b"tRNS":
             raise ValueError("tRNS transparency-key chunk unsupported in C2 subset")
         # Unknown critical chunk check (PLTE allowed for truecolor).
-        if 65 <= ctype[0] <= 90 and ctype != b"PLTE":
+        if 65 <= ctype[0] <= 90:
             raise ValueError(f"unknown critical chunk {ctype!r}")
 
     if not seen_iend or not seen_idat:
