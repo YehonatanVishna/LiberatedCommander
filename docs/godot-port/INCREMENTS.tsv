@@ -6,3 +6,4 @@ INC-P0-D	0	SAGE INI reader + hardened .map DataChunk reader	9ee50fe634e38d8fef3e
 INC-P0-E	0	Spec freeze pipeline + 14-upgrade/11-power tables + command overlay & governance	fea005b9cdd2de7e4307e796f4ab769cc1d1cd8f	2520	26	31	0	71	1	15	0	0	landed
 INC-P0-F	0	Self-contained CI script + GitHub workflow + live Godot engine E2E	9690dd1bedddc065744d3e48a4206f3ca7f97f89	405	7	31	0	71	2	3	1	0	landed
 INC-C1	1	FixedVec2 + exact isqrt + sin/cos LUT + CORDIC atan2	0cae9284a6075b9a33ab527b730ed2f9d00fa9f7	185	20	51	0	82654	1	0	0	0	landed
+INC-C2	1	Pure Python TGA/PNG codecs + MappedImage .data slice	55471a44bb4a111a51f91b7a5e5ae27402938441	524	21	51	0	82744	3	16	0	0	landed
