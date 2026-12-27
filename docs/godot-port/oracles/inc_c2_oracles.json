@@ -1,9 +1,9 @@
 {
   "counts": {
-    "mi_negative": 17,
-    "mi_positive": 4,
+    "mi_negative": 25,
+    "mi_positive": 6,
     "png_cases": 2,
-    "png_negative": 19,
+    "png_negative": 20,
     "tga_cases": 11,
     "tga_negative": 18
   },
@@ -120,6 +120,64 @@
       "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
       "name": "bad_texture_dir_traversal",
       "texture_dir": "../evil/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  texturewidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "ambiguous_mixed_case_texturewidth",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "ambiguous_mixed_case_texture",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = \u0663\u0662\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "unicode_arabic_indic_digit_texturewidth",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:\uff10 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "unicode_fullwidth_digit_coords",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = con.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "windows_reserved_device_stem_con",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = lpt1.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "windows_reserved_device_stem_lpt1",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": {
+        "a.png": [
+          32.0,
+          32
+        ]
+      },
+      "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "available_dims_float_value_rejected",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": {
+        "a.png": [
+          true,
+          32
+        ]
+      },
+      "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "available_dims_bool_value_rejected",
+      "texture_dir": "textures/"
     }
   ],
   "mi_positive": [
@@ -180,6 +238,31 @@
       "ini_text": "MappedImage Solo\n  Texture = SubDir/UI_Atlas.TGA\n  TextureWidth = 16\n  TextureHeight = 16\n  Coords = left:0 top:0 right:16 bottom:16\nEnd\n",
       "name": "empty_texture_dir_prefix_case_insensitive_coords",
       "texture_dir": ""
+    },
+    {
+      "available_textures": {
+        "a.png": [
+          32,
+          32
+        ],
+        "icons_2.png": [
+          64,
+          64
+        ]
+      },
+      "expected_count": 2,
+      "expected_data_utf8": "[{\"bottom\":16,\"height\":16,\"left\":0,\"name\":\"FirstBlock\",\"right\":16,\"status\":\"A;B\",\"texture\":\"textures/a.png\",\"texture_height\":32,\"texture_source\":\"a.tga\",\"texture_width\":32,\"top\":0,\"width\":16},{\"bottom\":64,\"height\":64,\"left\":0,\"name\":\"SecondBlock\",\"right\":64,\"status\":\"NONE\",\"texture\":\"textures/icons_2.png\",\"texture_height\":64,\"texture_source\":\"icons_2.tga\",\"texture_width\":64,\"top\":0,\"width\":64}]",
+      "ini_text": "mappedimage FirstBlock\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\n  Status = \"A;B\"\nEnd\nMAPPEDIMAGE SecondBlock\n  Texture = icons_2.tga\n  TextureWidth = 64\n  TextureHeight = 64\n  Coords = Left:0 Top:0 Right:64 Bottom:64\nEnd\n",
+      "name": "case_insensitive_block_keywords_and_quoted_semicolon_status",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "expected_count": 1,
+      "expected_data_utf8": "[{\"bottom\":32,\"height\":32,\"left\":0,\"name\":\"Icon Quad\",\"right\":32,\"status\":\"BUTTON\",\"texture\":\"textures/icons_2.png\",\"texture_height\":64,\"texture_source\":\"icons_2.tga\",\"texture_width\":64,\"top\":0,\"width\":32}]",
+      "ini_text": "MappedImage \"Icon Quad\"\n  Texture = icons_2.tga\n  TextureWidth = 64\n  TextureHeight = 64\n  Coords = Left:0 Top:0 Right:32 Bottom:32\n  Status = NONE\n  Status = BUTTON\nEnd\n",
+      "name": "quoted_block_name_and_same_case_key_last_value_wins",
+      "texture_dir": "textures/"
     }
   ],
   "png_cases": [
@@ -274,6 +357,10 @@
     {
       "name": "invalid_filter_type_5",
       "png_hex": "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6365646266010000320010bf0eed0d0000000049454e44ae426082"
+    },
+    {
+      "name": "trns_alpha_key_unsupported_rejected",
+      "png_hex": "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a730000000674524e53000a0014001ec53629ff0000001649444154789c63500faffee316c770e7a3454fdd4b0028ea0692360ac4e90000000049454e44ae426082"
     }
   ],
   "schema_version": 1,

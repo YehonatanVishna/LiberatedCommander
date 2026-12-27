@@ -196,10 +196,16 @@ def encode_tga_ref(
 # ---------------------------------------------------------------------------
 
 COORDS_RE = re.compile(
-    r"\s*Left\s*:\s*(-?\d+)\s+Top\s*:\s*(-?\d+)\s+Right\s*:\s*(-?\d+)\s+Bottom\s*:\s*(-?\d+)\s*",
+    r"\s*Left\s*:\s*(-?[0-9]+)\s+Top\s*:\s*(-?[0-9]+)\s+Right\s*:\s*(-?[0-9]+)\s+Bottom\s*:\s*(-?[0-9]+)\s*",
     re.IGNORECASE,
 )
 STEM_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
+INT_ASCII_RE = re.compile(r"[+-]?[0-9]+")
+RESERVED_DEVICE_STEMS = (
+    {"con", "prn", "aux", "nul"}
+    | {f"com{i}" for i in range(1, 10)}
+    | {f"lpt{i}" for i in range(1, 10)}
+)
 
 
 def unquote(s: str) -> str:
@@ -209,39 +215,21 @@ def unquote(s: str) -> str:
     return s
 
 
-def parse_ini_fields_simple(ini_text: str) -> List[Dict[str, object]]:
-    """Small independent MappedImage block scanner for oracle generation only.
+def _field_ref(blk, name: str) -> Optional[str]:
+    """Case-insensitive field lookup on `ini_reader.IniBlock.fields` (`Dict[str, List[str]]`).
 
-    Raises ValueError on malformed structure so generator can assert intended negatives.
+    Rejects ambiguous duplicates spelled with multiple distinct key casings (IniBlock
+    groups values per exact-case key and loses cross-key line order, so picking one
+    group could silently return a stale value). Repeated identical-case key uses last value.
     """
-    blocks: List[Dict[str, object]] = []
-    cur: Optional[Dict[str, object]] = None
-    for raw_line in ini_text.splitlines():
-        line = raw_line.split(";", 1)[0].strip()
-        if not line:
-            continue
-        low = line.lower()
-        if low == "end":
-            if cur is None:
-                raise ValueError("unmatched End")
-            blocks.append(cur)
-            cur = None
-            continue
-        if cur is None:
-            parts = line.split(None, 1)
-            if len(parts) != 2 or parts[0].lower() != "mappedimage":
-                raise ValueError(f"unexpected top-level line: {line}")
-            cur = {"name": parts[1].strip(), "fields": {}}
-        else:
-            if "=" not in line:
-                raise ValueError(f"expected key = value: {line}")
-            k, v = line.split("=", 1)
-            fields = cur["fields"]
-            assert isinstance(fields, dict)
-            fields[k.strip().lower()] = v.strip()
-    if cur is not None:
-        raise ValueError("unclosed MappedImage block")
-    return blocks
+    target = name.lower()
+    matching = [k for k in blk.fields if k.lower() == target]
+    if len(matching) > 1:
+        raise ValueError(f"ambiguous case-variant duplicate field {name!r}: {matching}")
+    if not matching:
+        return None
+    vals = blk.fields[matching[0]]
+    return vals[-1] if vals else None
 
 
 def parse_mapped_images_ref(
@@ -249,62 +237,95 @@ def parse_mapped_images_ref(
     available_textures: Optional[Dict[str, Sequence[int]]] = None,
     texture_dir: str = "textures/",
 ) -> List[Dict[str, object]]:
+    """Oracle reference parser built directly on Phase 0 production `ini_reader` (C++-parity INI tokenizer).
+
+    Raises `ValueError` on every invalid input. Kept field-for-field aligned with
+    `tools/asset_gen/export_godot/mapped_images.py` spec rules in `INC-C2.md`.
+    """
+    from tools.asset_gen.godot_port import ini_reader
+
+    if not isinstance(ini_text, str):
+        raise ValueError("ini_text must be str")
+    if not isinstance(texture_dir, str):
+        raise ValueError("texture_dir must be str")
     if texture_dir:
         if not texture_dir.endswith("/") or "\\" in texture_dir or ".." in texture_dir:
             raise ValueError(f"invalid texture_dir: {texture_dir!r}")
     try:
-        blocks = parse_ini_fields_simple(ini_text)
-    except ValueError as exc:
-        raise ValueError(f"INI structure error: {exc}") from exc
+        all_blocks = ini_reader.parse_ini(ini_text)
+    except ini_reader.IniParseError as exc:
+        raise ValueError(f"INI parse error: {exc}") from exc
 
+    mi_blocks = [b for b in all_blocks if b.type.lower() == "mappedimage"]
     out: List[Dict[str, object]] = []
     seen_names = set()
-    for b in blocks:
-        name = str(b["name"])
+    for b in mi_blocks:
+        name = b.name
         if not name:
             raise ValueError("empty MappedImage name")
         if name in seen_names:
             raise ValueError(f"duplicate MappedImage name {name!r}")
         seen_names.add(name)
-        f = b["fields"]
-        assert isinstance(f, dict)
-        if "texture" not in f or not unquote(str(f["texture"])):
+
+        tex_raw = _field_ref(b, "Texture")
+        if tex_raw is None or not unquote(tex_raw):
             raise ValueError(f"{name}: missing Texture")
-        tex_src = unquote(str(f["texture"])).replace("\\", "/")
+        tex_src = unquote(tex_raw).replace("\\", "/")
         base = tex_src.split("/")[-1]
         if not base.lower().endswith(".tga") or len(base) <= 4:
             raise ValueError(f"{name}: Texture must end with .tga, got {tex_src!r}")
         stem = base[:-4].lower()
-        if not STEM_RE.fullmatch(stem):
-            raise ValueError(f"{name}: non-canonical texture stem {stem!r}")
+        if not STEM_RE.fullmatch(stem) or stem in RESERVED_DEVICE_STEMS:
+            raise ValueError(f"{name}: non-canonical or reserved texture stem {stem!r}")
 
-        if "texturewidth" not in f or "textureheight" not in f:
+        tw_raw = _field_ref(b, "TextureWidth")
+        th_raw = _field_ref(b, "TextureHeight")
+        if tw_raw is None or th_raw is None:
             raise ValueError(f"{name}: missing TextureWidth/TextureHeight")
-        tw_s, th_s = str(f["texturewidth"]).strip(), str(f["textureheight"]).strip()
-        if not re.fullmatch(r"[+-]?\d+", tw_s) or not re.fullmatch(r"[+-]?\d+", th_s):
-            raise ValueError(f"{name}: non-integer TextureWidth/Height")
+        tw_s, th_s = tw_raw.strip(), th_raw.strip()
+        if (
+            not INT_ASCII_RE.fullmatch(tw_s)
+            or not INT_ASCII_RE.fullmatch(th_s)
+            or len(tw_s.lstrip("+-")) > 10
+            or len(th_s.lstrip("+-")) > 10
+        ):
+            raise ValueError(f"{name}: non-ASCII or out-of-range integer TextureWidth/Height")
         tw, th = int(tw_s), int(th_s)
         if tw <= 0 or th <= 0:
             raise ValueError(f"{name}: TextureWidth/Height must be positive")
 
-        if "coords" not in f:
+        coords_raw = _field_ref(b, "Coords")
+        if coords_raw is None:
             raise ValueError(f"{name}: missing Coords")
-        m = COORDS_RE.fullmatch(str(f["coords"]))
+        m = COORDS_RE.fullmatch(coords_raw)
         if not m:
-            raise ValueError(f"{name}: malformed Coords {f['coords']!r}")
+            raise ValueError(f"{name}: malformed Coords {coords_raw!r}")
         left, top, right, bottom = (int(g) for g in m.groups())
         if left < 0 or top < 0 or not (left < right <= tw) or not (top < bottom <= th):
             raise ValueError(f"{name}: Coords out of bounds or non-positive area")
 
         if available_textures is not None:
             png_base = f"{stem}.png"
-            if png_base not in available_textures:
+            try:
+                present = png_base in available_textures
+            except TypeError as exc:
+                raise ValueError(f"{name}: available_textures not a mapping") from exc
+            if not present:
                 raise ValueError(f"{name}: texture {png_base} missing from available_textures")
             dims = available_textures[png_base]
-            if len(dims) != 2 or int(dims[0]) != tw or int(dims[1]) != th:
-                raise ValueError(f"{name}: TextureWidth/Height {tw}x{th} != exported PNG dims {list(dims)}")
+            if (
+                not isinstance(dims, (list, tuple))
+                or len(dims) != 2
+                or type(dims[0]) is not int
+                or type(dims[1]) is not int
+                or dims[0] != tw
+                or dims[1] != th
+            ):
+                raise ValueError(f"{name}: TextureWidth/Height {tw}x{th} != strict int exported PNG dims {dims!r}")
 
-        status = unquote(str(f.get("status", "NONE"))) or "NONE"
+        status_raw = _field_ref(b, "Status")
+        status = unquote(status_raw) if status_raw is not None else "NONE"
+        status = status or "NONE"
         out.append({
             "name": name,
             "texture": f"{texture_dir}{stem}.png",
@@ -532,6 +553,7 @@ def build_oracle_payloads() -> Dict[str, bytes]:
         {"name": "first_chunk_not_ihdr", "png_hex": (b"\x89PNG\r\n\x1a\n" + png_chunk(b"tEXt", b"hi") + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(b"\0" * 34)) + png_chunk(b"IEND", b"")).hex()},
         {"name": "ihdr_length_not_13", "png_hex": (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBB", 2, 2, 8, 6)) + png_chunk(b"IEND", b"")).hex()},
         {"name": "invalid_filter_type_5", "png_hex": (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(b"\x05\x01\x02\x03\x04")) + png_chunk(b"IEND", b"")).hex()},
+        {"name": "trns_alpha_key_unsupported_rejected", "png_hex": (make_png(2, 2, gradient_rgba(2, 2, 3), color_type=2)[:33] + png_chunk(b"tRNS", struct.pack(">HHH", 10, 20, 30)) + make_png(2, 2, gradient_rgba(2, 2, 3), color_type=2)[33:]).hex()},
     ]
     _ = corrupt_idat_data
 
@@ -555,6 +577,37 @@ def build_oracle_payloads() -> Dict[str, bytes]:
         None,
         "",
     )
+    mi_pos_specs.append((
+        "case_insensitive_block_keywords_and_quoted_semicolon_status",
+        "mappedimage FirstBlock\n"
+        "  Texture = a.tga\n"
+        "  TextureWidth = 32\n"
+        "  TextureHeight = 32\n"
+        "  Coords = Left:0 Top:0 Right:16 Bottom:16\n"
+        "  Status = \"A;B\"\n"
+        "End\n"
+        "MAPPEDIMAGE SecondBlock\n"
+        "  Texture = icons_2.tga\n"
+        "  TextureWidth = 64\n"
+        "  TextureHeight = 64\n"
+        "  Coords = Left:0 Top:0 Right:64 Bottom:64\n"
+        "End\n",
+        {"a.png": (32, 32), "icons_2.png": (64, 64)},
+        "textures/",
+    ))
+    mi_pos_specs.append((
+        "quoted_block_name_and_same_case_key_last_value_wins",
+        "MappedImage \"Icon Quad\"\n"
+        "  Texture = icons_2.tga\n"
+        "  TextureWidth = 64\n"
+        "  TextureHeight = 64\n"
+        "  Coords = Left:0 Top:0 Right:32 Bottom:32\n"
+        "  Status = NONE\n"
+        "  Status = BUTTON\n"
+        "End\n",
+        None,
+        "textures/",
+    ))
     mi_positive = []
     for name, ini_text, avail, tdir in mi_pos_specs:
         entries = parse_mapped_images_ref(ini_text, avail, tdir)
@@ -589,6 +642,14 @@ def build_oracle_payloads() -> Dict[str, bytes]:
         ("non_canonical_stem_with_dot", "MappedImage B\n  Texture = my.atlas.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
         ("non_canonical_stem_space", "MappedImage B\n  Texture = my atlas.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
         ("bad_texture_dir_traversal", base_good, None),
+        ("ambiguous_mixed_case_texturewidth", "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  texturewidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("ambiguous_mixed_case_texture", "MappedImage B\n  Texture = a.tga\n  texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("unicode_arabic_indic_digit_texturewidth", "MappedImage B\n  Texture = a.tga\n  TextureWidth = \u0663\u0662\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("unicode_fullwidth_digit_coords", "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:\uff10 Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("windows_reserved_device_stem_con", "MappedImage B\n  Texture = con.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("windows_reserved_device_stem_lpt1", "MappedImage B\n  Texture = lpt1.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n", None),
+        ("available_dims_float_value_rejected", base_good, {"a.png": [32.0, 32]}),
+        ("available_dims_bool_value_rejected", base_good, {"a.png": [True, 32]}),
     ]
     mi_negative = []
     for name, ini_text, avail in mi_neg_specs:

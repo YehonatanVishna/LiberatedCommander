@@ -20,9 +20,9 @@ EXPECTED_C2_COUNTS = {
     "tga_cases": 11,
     "tga_negative": 18,
     "png_cases": 2,
-    "png_negative": 19,
-    "mi_positive": 4,
-    "mi_negative": 17,
+    "png_negative": 20,
+    "mi_positive": 6,
+    "mi_negative": 25,
 }
 
 MAX_DIM = 16384
@@ -96,6 +96,8 @@ def independent_decode_png(raw: bytes) -> bytes:
             continue
         if seen_idat:
             idat_closed = True
+        if ctype == b"tRNS":
+            raise ValueError("tRNS transparency-key chunk unsupported in C2 subset")
         # Unknown critical chunk check (PLTE allowed for truecolor).
         if 65 <= ctype[0] <= 90 and ctype != b"PLTE":
             raise ValueError(f"unknown critical chunk {ctype!r}")
@@ -288,7 +290,9 @@ class C2OracleTests(unittest.TestCase):
             self.assertEqual(expected_text, case["expected_data_utf8"])
             self.assertEqual(len(parsed), case["expected_count"])
             # Cross-check production Phase 0 ini_reader also parses positive blocks with matching values:
-            blocks = ini_reader.blocks_of_type(ini_reader.parse_ini(case["ini_text"]), "MappedImage")
+            blocks = [
+                b for b in ini_reader.parse_ini(case["ini_text"]) if b.type.lower() == "mappedimage"
+            ]
             self.assertEqual(len(blocks), case["expected_count"])
             by_name = {b.name: b for b in blocks}
             for entry in parsed:
