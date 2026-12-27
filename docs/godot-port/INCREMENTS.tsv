@@ -12,3 +12,4 @@ INC-P1-A	1	Standalone W3D reader and deterministic glTF 2.0 GLB exporter	085767a
 INC-P1-B	1	Cursors, batch textures, audio events, and fonts/licenses exporters	914d0dd98b494a8fa4d223153160cf5025915137	1815	9	63	0	84305	3	24	0	0	landed
 INC-P1-C	1	15 gameplay, UI, AI, and localization .data tables exporter	f928d731775af53744842b74d70e526505a9c65c	2620	3	63	0	84305	3	44	0	0	landed
 INC-P1-D	1	Maps exporter and top-level export_godot orchestrator	96e34dfe032c44f847e2849ec083f418cf8ab75d	3557	12	63	0	84305	3	40	1	0	landed
+INC-P1-E	1	Rust lc-data schemas and Phase 1 Godot exit gate	87a293101c9e06ef85350cbfbd680b92421f5648	7366	24	78	0	84305	4	56	0	0	landed
