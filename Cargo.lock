@@ -113,8 +113,10 @@ name = "lc-gdext"
 version = "0.1.0"
 dependencies = [
  "godot",
+ "lc-data",
  "lc-math",
  "lc-sim",
+ "serde_json",
 ]
 
 [[package]]

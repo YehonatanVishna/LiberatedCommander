@@ -34,6 +34,7 @@ GODOT_PORT_TEST_MODULES = [
     "tools.asset_gen.tests.godot_port.test_media_and_cursor_exporters",
     "tools.asset_gen.tests.godot_port.test_data_tables_exporter",
     "tools.asset_gen.tests.godot_port.test_maps_and_orchestrator_exporters",
+    "tools.asset_gen.tests.godot_port.test_phase1_gate_and_lc_data_fixture",
 ]
 
 
@@ -204,6 +205,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # Live engine E2E driving actual scene frames, tick advancement, pause/resume, and Rust methods.
     p_e2e = run_step("Godot live scene E2E", [sys.executable, "scripts/run_godot_e2e.py", "--godot", godot], env, timeout=150)
     check(p_e2e.returncode == 0, "Godot live scene E2E")
+
+    # Phase 1 exit gate: PCK-only headless Godot loads all 28 .data via FileAccess and
+    # exercises models/team-color/turrets/clips/terrain/water/audio on a synthetic export fixture.
+    p_gate = run_step(
+        "Godot Phase 1 exit gate (.pck)",
+        [sys.executable, "scripts/run_godot_phase1_gate.py", "--godot", godot],
+        env,
+        timeout=360,
+    )
+    check(p_gate.returncode == 0, "Godot Phase 1 exit gate")
 
     print("=" * 60)
     if not ok_all:

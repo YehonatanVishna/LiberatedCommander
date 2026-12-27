@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Godot 4 GDExtension entry crate bridging `lc-sim` to Godot nodes.
 
+mod data_catalog;
+
 use godot::classes::{INode3D, Label3D, Node3D};
 use godot::obj::WithBaseField;
 use godot::prelude::*;
 use lc_sim::World;
+
+pub use data_catalog::DataCatalog;
 
 struct LiberatedCommanderExtension;
 

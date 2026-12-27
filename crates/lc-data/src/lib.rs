@@ -1,12 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Data schema version contract and manifest validation for Godot `.data` tables.
+//! Data schema version contract, typed `.data` loader, and cross-reference validation.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+mod database;
+pub mod ids;
+pub mod maps;
+pub mod media;
+mod sha256;
+pub mod tables;
+mod validate;
+
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+pub use database::{
+    DataError, DatabaseSummary, EXPECTED_MAP_IDS, GameDatabase, GateSampleModel,
+    MAX_DATA_FILE_BYTES, ROOT_DATA_FILES, load_database_from_bytes, load_database_with,
+};
+pub use ids::{
+    ArmorId, AudioEventId, CommandButtonId, CommandSetId, DamageTypeId, FxListId, LocomotorId,
+    MapId, MappedImageId, OclId, PowerId, ScienceId, StringKey, StringKeyLike, TemplateId,
+    UpgradeId, WeaponId,
+};
+pub use maps::*;
+pub use media::*;
+pub use sha256::sha256_hex;
+pub use tables::*;
+pub use validate::validate_database;
 
 pub const DATA_SCHEMA_VERSION: u32 = 1;
 

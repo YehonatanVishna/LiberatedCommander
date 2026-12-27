@@ -12,6 +12,7 @@
 /godot/*.gdextension text eol=lf
 /godot/*.gdextension.uid text eol=lf
 /godot/**/*.tscn text eol=lf
+/godot/shaders/** text eol=lf
 /scripts/*.py text eol=lf
 /scripts/*.ps1 text eol=lf
 /scripts/*.sh text eol=lf

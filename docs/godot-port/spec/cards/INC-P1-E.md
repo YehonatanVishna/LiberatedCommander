@@ -1,7 +1,7 @@
 # Spec Card `INC-P1-E` — Rust `lc-data` Schemas & Phase 1 Exit Gate
 
 ## Scope & allowed files (STRICT — touch no other files)
-1. `Cargo.toml`, `Cargo.lock` (add `lc-data` to `[workspace.dependencies]` and `lc-gdext` dependencies; add `serde_json` to `lc-gdext` dependencies if needed).
+1. `Cargo.toml`, `Cargo.lock` (add `lc-data` to `[workspace.dependencies]` and `lc-gdext` dependencies; add `serde_json` to `lc-gdext` dependencies if needed), `.gitattributes` (add LF enforcement for `godot/shaders/**`).
 2. `crates/lc-data/Cargo.toml`, `crates/lc-data/src/lib.rs`, and new `crates/lc-data/src/{ids,tables,media,maps,database,validate}.rs` (typed `serde` schemas, `GameDatabase`, cross-reference validator; pure Rust, no `std::fs`, no `HashMap`/`HashSet`).
 3. `crates/lc-data/tests/fixtures/data/**` (committed canonical snapshot of the 28 exported `.data` files: 19 root files + 9 `maps/<id>.data`).
 4. `crates/lc-data/tests/p1e_database_golden.rs` (integration tests loading all 28 fixture files via `include_bytes!`, semantics lookup, and negative mutations).

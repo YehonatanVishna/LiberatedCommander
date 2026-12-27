@@ -15,5 +15,7 @@ workspace = true
 
 [dependencies]
 godot.workspace = true
+lc-data.workspace = true
 lc-math.workspace = true
 lc-sim.workspace = true
+serde_json.workspace = true
