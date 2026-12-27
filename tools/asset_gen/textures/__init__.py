@@ -1,1 +1,1 @@
-"""Texture, atlas, icon, splash, and cursor generators for OpenCommand: Vanguard."""
+"""Texture, atlas, icon, splash, and cursor generators for LiberatedCommander."""

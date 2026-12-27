@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Generals.str and Data/English/Generals.csf for OpenCommand: Vanguard.
+"""Generate Generals.str and Data/English/Generals.csf for LiberatedCommander.
 
 Populates 100% original, trademark-free strings covering every UI label,
 ControlBar command, tooltip, map, faction, building, unit, upgrade, science,
@@ -30,7 +30,7 @@ def build_strings() -> Dict[str, str]:
     s["GUI:Title"] = roster.GAME_TITLE
     s["GUI:Subtitle"] = roster.GAME_SUBTITLE
     s["GUI:Version"] = f"v{roster.GAME_VERSION}"
-    s["GUI:Legal"] = "OpenCommand: Vanguard — Open-Source Real-Time Strategy (GPLv3)."
+    s["GUI:Legal"] = "LiberatedCommander — Open-Source Real-Time Strategy (GPLv3)."
     s["GUI:Empty"] = ""
     s["GUI:Command&ConquerGenerals"] = ""
     s["GUI:AddCash"] = "+$%d"
@@ -43,7 +43,7 @@ def build_strings() -> Dict[str, str]:
     s["Version:BuildTime"] = "Built %ls %ls"
     s["Version:BuildMachine"] = "on %ls"
     s["Version:BuildUser"] = "by %ls"
-    s["Version:ProductTitle"] = "OpenCommand: Vanguard"
+    s["Version:ProductTitle"] = "LiberatedCommander"
     s["Version:ProductVersion"] = f"v{roster.GAME_VERSION}"
     s["Version:ProductAuthor"] = "OSS"
 
@@ -156,7 +156,7 @@ def build_strings() -> Dict[str, str]:
         "MapSelectTitle": "Select Battlefield",
         "OptionsTitle": "Game Options",
         "KeyboardTitle": "Keyboard Controls",
-        "CreditsTitle": "OpenCommand: Vanguard Credits",
+        "CreditsTitle": "LiberatedCommander Credits",
         "ReplayTitle": "Replay Browser",
         "SaveLoadTitle": "Save & Load Game",
         "ScoreTitle": "Battle Report",
@@ -416,7 +416,7 @@ def build_strings() -> Dict[str, str]:
     for m in roster.MAPS:
         s[f"MAP:{m['name']}"] = m["display"]
     s[f"MAP:{roster.SHELL_MAP['name']}"] = roster.SHELL_MAP["display"]
-    s["MAP:Campaign_USA"] = "Campaign: Allied Vanguard"
+    s["MAP:Campaign_USA"] = "Campaign: Allied Liberation"
     s["MAP:Campaign_China"] = "Campaign: Syndicate Advance"
     s["MAP:Campaign_GLA"] = "Campaign: Insurgent Storm"
 
@@ -461,7 +461,7 @@ def build_strings() -> Dict[str, str]:
         "GenericDebris": "Debris",
         "GenericBridge": "Bridge",
         "RallyPointMarker": "Rally Point",
-        "VanguardBeacon": "Tactical Beacon",
+        "LiberatedCommanderBeacon": "Tactical Beacon",
         "SupplyDock": "Supply Dock",
         "TechOilDerrick": "Oil Derrick",
         "TechHospital": "Field Hospital",
@@ -491,8 +491,8 @@ def build_strings() -> Dict[str, str]:
         "Skirmish": "Battle against AI commanders.",
         "Options": "Configure graphics, audio, and controls.",
         "Replay": "View saved match replays.",
-        "Credits": "View OpenCommand: Vanguard credits.",
-        "Exit": "Quit OpenCommand: Vanguard.",
+        "Credits": "View LiberatedCommander credits.",
+        "Exit": "Quit LiberatedCommander.",
         "Stop": "Halt current orders.",
         "AttackMove": "Move while engaging enemies along the route.",
         "Guard": "Protect the target unit or area.",
@@ -550,7 +550,7 @@ def build_strings() -> Dict[str, str]:
         "Player": "Player",
         "PlayerNoMap": "A player does not have the selected map.",
         "PleaseSelectAFile": "Please select a file first.",
-        "QuitPopupMessage": "Are you sure you want to exit OpenCommand: Vanguard?",
+        "QuitPopupMessage": "Are you sure you want to exit LiberatedCommander?",
         "QuitPopupTitle": "Exit Game",
         "QuitToDesktopConf": "Are you sure you want to exit to desktop?",
         "RestartConfirmation": "Are you sure you want to restart this match?",
@@ -660,7 +660,7 @@ def build_strings() -> Dict[str, str]:
     # Credits
     # -----------------------------------------------------------------------
     for i, line in enumerate([
-        "OPENCOMMAND: VANGUARD",
+        "LIBERATEDCOMMANDER",
         "Open-Source Real-Time Strategy",
         "",
         "ENGINE",
@@ -917,7 +917,7 @@ def build_strings() -> Dict[str, str]:
         "DOZER": {"RepairComplete": "Repair complete."},
         "ERROR": {
             "D3DFailureMessage": "Failed to initialize the 3D graphics device.",
-            "D3DFailurePrompt": "OpenCommand: Vanguard could not start 3D rendering.",
+            "D3DFailurePrompt": "LiberatedCommander could not start 3D rendering.",
         },
         "FTP": {
             "CouldNotConnect": "Could not connect.",
@@ -967,7 +967,7 @@ def build_strings() -> Dict[str, str]:
     s["SCIENCE:GeneralName"] = "General"
     s["TOOLTIP:SupplyWarehouse"] = "Supply Warehouse"
     s["UPGRADE:UpgradeComplete"] = "Upgrade complete."
-    s["Version:GameTitle"] = "OpenCommand: Vanguard"
+    s["Version:GameTitle"] = "LiberatedCommander"
     s["WOL:ChatErrorSerialDup"] = "Duplicate serial number."
 
     return s

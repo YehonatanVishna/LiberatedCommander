@@ -1,4 +1,4 @@
-"""Parser-exact SAGE .wnd UI layout builder for OpenCommand: Vanguard.
+"""Parser-exact SAGE .wnd UI layout builder for LiberatedCommander.
 
 Enforces every rule from ``Core/GameEngine/Source/GameClient/GUI/GameWindowManagerScript.cpp``:
 - Line 1: ``FILE_VERSION = 2;``
@@ -21,7 +21,7 @@ from typing import List, Optional, Sequence, Tuple
 
 RGBA = Tuple[int, int, int, int]
 
-# Canonical OpenCommand: Vanguard Dark Slate & Amber-Gold Palette
+# Canonical LiberatedCommander Dark Slate & Amber-Gold Palette
 THEME_BG: RGBA = (18, 24, 34, 230)         # #121822E6
 THEME_BG_SOLID: RGBA = (14, 19, 28, 255)
 THEME_BG_PANEL: RGBA = (22, 30, 44, 235)

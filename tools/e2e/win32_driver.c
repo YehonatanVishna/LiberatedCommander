@@ -1,5 +1,5 @@
 /*
- * win32_driver.c - Pure Win32 UI automation driver for OpenCommand: Vanguard E2E tests.
+ * win32_driver.c - Pure Win32 UI automation driver for LiberatedCommander E2E tests.
  *
  * Uses Win32 EnumWindows / PostMessageA / SetForegroundWindow inside the Proton prefix.
  * NEVER uses X11 / XTest.
@@ -99,8 +99,8 @@ static BOOL CALLBACK enum_cb(HWND hwnd, LPARAM lparam) {
     char base[MAX_PATH] = {0};
     get_exe_basename(pid, base, sizeof(base));
 
-    int match_exe = str_ieq(base, "opencommand.exe");
-    int match_title = str_icontains(title, "OpenCommand");
+    int match_exe = str_ieq(base, "liberatedcommander.exe");
+    int match_title = str_icontains(title, "LiberatedCommander");
 
     /* Avoid matching Wine helper windows or tiny invisible surfaces */
     if ((match_exe || match_title) && w >= 100 && h >= 100) {
@@ -307,7 +307,7 @@ static int exec_single(int argc, char **argv) {
                 return 0;
             }
             if ((DWORD)(GetTickCount() - start) >= timeout_ms) {
-                fprintf(stderr, "win32_driver: timeout waiting for OpenCommand window (%lums)\n",
+                fprintf(stderr, "win32_driver: timeout waiting for LiberatedCommander window (%lums)\n",
                         (unsigned long)timeout_ms);
                 return 1;
             }

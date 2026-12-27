@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Procedural mono 22050 Hz 16-bit PCM WAV SFX generator for OpenCommand: Vanguard.
+"""Procedural mono 22050 Hz 16-bit PCM WAV SFX generator for LiberatedCommander.
 
 100% original synthesized audio using Python stdlib only.
 Outputs strictly mono 16-bit signed PCM WAV at 22050 Hz into <out_dir>/Data/Audio/Sounds/.

@@ -1,4 +1,4 @@
-"""Canonical single-source-of-truth registry for OpenCommand: Vanguard.
+"""Canonical single-source-of-truth registry for LiberatedCommander.
 
 Every Wave 2 generator (3D W3D models, 71-path INI suite, textures/atlases/
 strings/WND UI, Skirmish/MP SCB scripts, and maps) imports from this module
@@ -8,7 +8,7 @@ identifiers match 100% with zero mismatches.
 
 Legal note (GPLv3 Section 7):
 - User-facing names are strictly original and trademark-free:
-  "OpenCommand: Vanguard"
+  "LiberatedCommander"
   "Allied Coalition" (internal engine side key: America)
   "Iron Syndicate"   (internal engine side key: China)
   "Desert Insurgents"(internal engine side key: GLA)
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 
-GAME_TITLE = "OpenCommand: Vanguard"
+GAME_TITLE = "LiberatedCommander"
 GAME_SUBTITLE = "Open-Source Real-Time Strategy"
 GAME_VERSION = "1.0.0"
 
@@ -46,7 +46,7 @@ FACTIONS: Dict[str, Dict] = {
         "starting_building": "CoalitionCommandHQ",
         "starting_unit": "CoalitionDozer",
         "harvester": "CoalitionSupplyVTOL",
-        "beacon": "VanguardBeacon",
+        "beacon": "LiberatedCommanderBeacon",
         "base_defense": "CoalitionSAMBattery",
         "load_image": "LoadScreen_Coalition",
         "score_image": "ScoreScreen_Coalition",
@@ -72,7 +72,7 @@ FACTIONS: Dict[str, Dict] = {
         "starting_building": "SyndicateCommandCitadel",
         "starting_unit": "SyndicateDozer",
         "harvester": "SyndicateSupplyTruck",
-        "beacon": "VanguardBeacon",
+        "beacon": "LiberatedCommanderBeacon",
         "base_defense": "SyndicateAutocannonTurret",
         "load_image": "LoadScreen_Syndicate",
         "score_image": "ScoreScreen_Syndicate",
@@ -98,7 +98,7 @@ FACTIONS: Dict[str, Dict] = {
         "starting_building": "InsurgentCommand",
         "starting_unit": "InsurgentWorker",
         "harvester": "InsurgentWorker",
-        "beacon": "VanguardBeacon",
+        "beacon": "LiberatedCommanderBeacon",
         "base_defense": "InsurgentAASite",
         "load_image": "LoadScreen_Insurgents",
         "score_image": "ScoreScreen_Insurgents",
@@ -370,7 +370,7 @@ UNITS: List[UnitDef] = [
     UnitDef("CoalitionReconBuggy", "America", "Recon Buggy", "uv_coa_humv", "Cam_COA_Humv", 700, 7.0, 260, 75, "vehicle", "veh_buggy_coa",
             weapon="Wep_CoalitionMG", armor="ArmorVehicleLight", locomotor="LocoWheeled", radius=12, height=10, has_turret=True,
             command_set="CS_UnitBasic", voice_arch="veh", transport_slots=5, desc="Fast scout vehicle that fires while moving and carries infantry."),
-    UnitDef("CoalitionMBT", "America", "Vanguard Tank", "uv_coa_mbt", "Cam_COA_MBT", 900, 9.0, 480, 46, "vehicle", "veh_tank_coa",
+    UnitDef("CoalitionMBT", "America", "Coalition Battle Tank", "uv_coa_mbt", "Cam_COA_MBT", 900, 9.0, 480, 46, "vehicle", "veh_tank_coa",
             weapon="Wep_CoalitionCannon", armor="ArmorVehicleMedium", locomotor="LocoTank", radius=15, height=12, has_turret=True,
             command_set="CS_UnitBasic", voice_arch="veh", crush_level=2, desc="Reliable main battle tank forming the armored spearhead."),
     UnitDef("CoalitionDualTank", "America", "Sentinel Heavy Tank", "uv_coa_htank", "Cam_COA_HTank", 1100, 11.0, 560, 44, "vehicle", "veh_htank_coa",
@@ -539,6 +539,10 @@ UPGRADES: List[UpgradeDef] = [
     UpgradeDef("Upgrade_GLAWorkerShoes", "GLA", "Field Boots", "Increases Worker movement speed and carry efficiency.", "Cam_SH_Crate", 1000, 15.0),
     UpgradeDef("Upgrade_InsurgentAPAmmo", "GLA", "Hardened Rounds", "Increases armor-piercing damage of Insurgent weapons.", "Cam_SH_Ammo", 2000, 25.0),
     UpgradeDef("Upgrade_InsurgentJunkRepair", "GLA", "Field Salvage", "Vehicles self-repair gradually out of combat.", "Cam_SH_Wrench", 2000, 30.0),
+    # Radar unlocks (researched at each faction's Command HQ; grants the tactical minimap)
+    UpgradeDef("Upgrade_CoalitionRadar", "America", "Radar Uplink", "Establishes the Coalition radar network, enabling the tactical minimap.", "Cam_SH_Radar", 1000, 15.0),
+    UpgradeDef("Upgrade_SyndicateRadar", "China", "Signal Array", "Establishes the Syndicate radar grid, enabling the tactical minimap.", "Cam_SH_Radar", 1000, 15.0),
+    UpgradeDef("Upgrade_InsurgentRadar", "GLA", "Field Radar", "Establishes the Insurgent radar net, enabling the tactical minimap.", "Cam_SH_Radar", 1000, 15.0),
 ]
 
 SCIENCES: List[ScienceDef] = [
@@ -581,7 +585,7 @@ WORLD_OBJECTS = [
     {"name": "GenericDebris", "model": "prop_debris", "role": "debris"},
     {"name": "GenericBridge", "model": "prop_bridge", "role": "bridge"},
     {"name": "RallyPointMarker", "model": "prop_rally", "role": "rally"},
-    {"name": "VanguardBeacon", "model": "prop_beacon", "role": "beacon"},
+    {"name": "LiberatedCommanderBeacon", "model": "prop_beacon", "role": "beacon"},
     {"name": "SupplyDock", "model": "prop_supplydock", "role": "supply_dock"},
     {"name": "TechOilDerrick", "model": "prop_oilderrick", "role": "tech_oil"},
     {"name": "TechHospital", "model": "prop_hospital", "role": "tech_hospital"},
@@ -675,7 +679,7 @@ MAPS = [
     {"name": "Iron_Metropolis", "display": "Iron Metropolis", "players": 4, "w": 200, "h": 200, "biome": "urban", "weather": 0},
     {"name": "Six_Peaks_Basin", "display": "Six Peaks Basin", "players": 6, "w": 240, "h": 240, "biome": "desert", "weather": 0},
 ]
-SHELL_MAP = {"name": "ShellMapVanguard", "display": "Vanguard Command", "players": 2, "w": 120, "h": 120, "biome": "desert", "weather": 0}
+SHELL_MAP = {"name": "ShellMapLiberatedCommander", "display": "LiberatedCommander", "players": 2, "w": 120, "h": 120, "biome": "desert", "weather": 0}
 
 # Helper lookups
 BUILDINGS_BY_SIDE: Dict[str, List[BuildingDef]] = {

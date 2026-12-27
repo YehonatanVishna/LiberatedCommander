@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_ID="io.github.yehonatanvishna.OpenCommandVanguard"
-GAME_DIR="/app/share/opencommand"
-EXE_PATH="$GAME_DIR/opencommand.exe"
+APP_ID="io.github.yehonatanvishna.LiberatedCommander"
+GAME_DIR="/app/share/liberatedcommander"
+EXE_PATH="$GAME_DIR/liberatedcommander.exe"
 BUILD_INFO="$GAME_DIR/build-info.txt"
 
 export STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-/var/data/proton}"
@@ -33,7 +33,7 @@ find_proton() {
 
 usage() {
     cat <<EOF
-OpenCommand: Vanguard (Standalone Open-Source 3D RTS)
+LiberatedCommander (Standalone Open-Source 3D RTS)
 
 Usage:
   flatpak run $APP_ID [WRAPPER_OPTIONS] [--] [GAME_ARGS...]
@@ -50,7 +50,7 @@ Environment variables:
   PROTON_USE_WINED3D=1      Use WineD3D (OpenGL) instead of Proton's default DXVK (Vulkan)
   PROTON_LOG=1              Enable Proton runtime debug logs
 
-Common game arguments (passed through to opencommand.exe):
+Common game arguments (passed through to liberatedcommander.exe):
   -win                      Run in windowed mode
   -fullscreen               Run in fullscreen mode
   -xres <W> -yres <H>       Set resolution (e.g. -xres 1280 -yres 720)

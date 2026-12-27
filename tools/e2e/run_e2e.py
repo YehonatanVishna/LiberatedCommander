@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified E2E test runner for OpenCommand: Vanguard.
+"""Unified E2E test runner for LiberatedCommander.
 
 Runs static engine-contract E2E tests and/or live Flatpak/Proton E2E tests,
 writes build/e2e/e2e_report.json and build/e2e/e2e_report.md, and guarantees
@@ -85,7 +85,7 @@ def _run_suite(module_name: str) -> Dict[str, Any]:
 
 
 def _write_markdown(report: Dict[str, Any], out_md: Path) -> None:
-    lines = ["# OpenCommand: Vanguard — E2E Test Report", ""]
+    lines = ["# LiberatedCommander — E2E Test Report", ""]
     lines.append(f"Generated: `{report['timestamp']}`")
     lines.append("")
     for key in ("static", "live"):
@@ -122,7 +122,7 @@ def _write_markdown(report: Dict[str, Any], out_md: Path) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Run OpenCommand: Vanguard E2E suites.")
+    ap = argparse.ArgumentParser(description="Run LiberatedCommander E2E suites.")
     grp = ap.add_mutually_exclusive_group()
     grp.add_argument("--static-only", action="store_true")
     grp.add_argument("--live-only", action="store_true")

@@ -1,4 +1,4 @@
-"""Generator for OpenCommand: Vanguard binary .scb script suites.
+"""Generator for LiberatedCommander binary .scb script suites.
 
 Produces:
   - <out_dir>/Data/Scripts/MultiplayerScripts.scb
@@ -720,7 +720,7 @@ def generate_all(out_dir: Path) -> Dict[str, object]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate OpenCommand: Vanguard .scb scripts.")
+    parser = argparse.ArgumentParser(description="Generate LiberatedCommander .scb scripts.")
     parser.add_argument("--out", required=True, help="Output root directory (e.g. build/content).")
     args = parser.parse_args(argv)
     info = generate_all(Path(args.out))

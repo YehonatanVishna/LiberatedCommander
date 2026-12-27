@@ -32,7 +32,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set(CORE_FILEINFO_VERSION 1.0.0)
 
 set_common_file_info(
-    PRODUCT_NAME "OpenCommand: Vanguard"
+    PRODUCT_NAME "LiberatedCommander"
     VERSION ${CORE_FILEINFO_VERSION}
 )
 

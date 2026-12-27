@@ -1,10 +1,10 @@
-app-id: io.github.yehonatanvishna.OpenCommandVanguard
+app-id: io.github.yehonatanvishna.LiberatedCommander
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.mingw-w64
-command: opencommand
+command: liberatedcommander
 
 add-extensions:
   com.valvesoftware.Steam.CompatibilityTool:
@@ -75,7 +75,7 @@ finish-args:
   - --env=PROTON_DEBUG_DIR=/var/tmp
 
 modules:
-  - name: opencommand-vanguard
+  - name: liberatedcommander
     buildsystem: simple
     build-options:
       append-path: /usr/lib/sdk/mingw-w64/bin
@@ -96,7 +96,7 @@ modules:
       # Wire offline pre-fetched lzhl and zlib into CMake without dirtying git status
       - |
         if [ -d .git/info ]; then
-          printf '_flatpak_*\n_vanguard_dist/\nbuild/\n' >> .git/info/exclude
+          printf '_flatpak_*\n_liberatedcommander_dist/\nbuild/\n' >> .git/info/exclude
         fi
         python3 - <<'PY'
         from pathlib import Path
@@ -131,7 +131,7 @@ modules:
           git update-index --assume-unchanged cmake/lzhl.cmake cmake/zlib.cmake || true
         fi
 
-      # Configure OpenCommand: Vanguard with 32-bit MinGW-w64 toolchain and miniaudio backend
+      # Configure LiberatedCommander with 32-bit MinGW-w64 toolchain and miniaudio backend
       - |
         cmake --preset mingw-w64-i686 \
           -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -151,7 +151,7 @@ modules:
           -DRTS_BUILD_GENERALS_EXTRAS=OFF \
           -DRTS_BUILD_ZEROHOUR_EXTRAS=OFF
 
-      # Compile OpenCommand: Vanguard (z_generals -> opencommand.exe)
+      # Compile LiberatedCommander (z_generals -> liberatedcommander.exe)
       - cmake --build build/mingw-w64-i686 --target z_generals -j"${FLATPAK_BUILDER_N_JOBS:-$(nproc)}"
 
       # Build standalone d3dx8d.dll from min-dx8-sdk d3dx8.lib so D3DX8 calls work natively under Proton/DXVK
@@ -165,27 +165,27 @@ modules:
           -Wl,--enable-stdcall-fixup \
           -o build/mingw-w64-i686/GeneralsMD/d3dx8d.dll
 
-      # Install standalone executable, runtime DLLs, and bundled clean-room assets into /app/share/opencommand
-      - install -Dm755 build/mingw-w64-i686/GeneralsMD/opencommand.exe /app/share/opencommand/opencommand.exe
-      - install -Dm755 build/mingw-w64-i686/GeneralsMD/d3dx8d.dll /app/share/opencommand/d3dx8d.dll
-      - install -Dm755 /usr/lib/sdk/mingw-w64/i686-w64-mingw32/bin/libwinpthread-1.dll /app/share/opencommand/libwinpthread-1.dll
-      - install -Dm644 _vanguard_dist/*.big -t /app/share/opencommand/
-      - install -Dm644 _vanguard_dist/Install_Final.bmp /app/share/opencommand/Install_Final.bmp
-      - install -Dm644 _vanguard_dist/data/cursors/*.ANI -t /app/share/opencommand/data/cursors/
+      # Install standalone executable, runtime DLLs, and bundled clean-room assets into /app/share/liberatedcommander
+      - install -Dm755 build/mingw-w64-i686/GeneralsMD/liberatedcommander.exe /app/share/liberatedcommander/liberatedcommander.exe
+      - install -Dm755 build/mingw-w64-i686/GeneralsMD/d3dx8d.dll /app/share/liberatedcommander/d3dx8d.dll
+      - install -Dm755 /usr/lib/sdk/mingw-w64/i686-w64-mingw32/bin/libwinpthread-1.dll /app/share/liberatedcommander/libwinpthread-1.dll
+      - install -Dm644 _liberatedcommander_dist/*.big -t /app/share/liberatedcommander/
+      - install -Dm644 _liberatedcommander_dist/Install_Final.bmp /app/share/liberatedcommander/Install_Final.bmp
+      - install -Dm644 _liberatedcommander_dist/data/cursors/*.ANI -t /app/share/liberatedcommander/data/cursors/
       - |
         if [ -d .git ]; then
-          echo "OpenCommand: Vanguard ($(git describe --tags --always 2>/dev/null || echo 'v1.0.0'), commit $(git rev-parse --short HEAD 2>/dev/null || echo 'local'))" > /app/share/opencommand/build-info.txt
+          echo "LiberatedCommander ($(git describe --tags --always 2>/dev/null || echo 'v1.0.0'), commit $(git rev-parse --short HEAD 2>/dev/null || echo 'local'))" > /app/share/liberatedcommander/build-info.txt
         else
-          echo "OpenCommand: Vanguard (v1.0.0)" > /app/share/opencommand/build-info.txt
+          echo "LiberatedCommander (v1.0.0)" > /app/share/liberatedcommander/build-info.txt
         fi
 
       # Install launcher, icons, desktop entry, AppStream metadata, and licenses
-      - install -Dm755 _flatpak_pkg/opencommand.sh /app/bin/opencommand
-      - python3 _flatpak_pkg/ico2png.py GeneralsMD/Code/Main/Generals.ico /app/share/icons/hicolor io.github.yehonatanvishna.OpenCommandVanguard
-      - install -Dm644 _flatpak_pkg/io.github.yehonatanvishna.OpenCommandVanguard.desktop /app/share/applications/io.github.yehonatanvishna.OpenCommandVanguard.desktop
-      - install -Dm644 _flatpak_pkg/io.github.yehonatanvishna.OpenCommandVanguard.metainfo.xml /app/share/metainfo/io.github.yehonatanvishna.OpenCommandVanguard.metainfo.xml
-      - install -Dm644 LICENSE.md /app/share/licenses/io.github.yehonatanvishna.OpenCommandVanguard/LICENSE.md
-      - install -Dm644 ASSETS_LICENSE.md /app/share/licenses/io.github.yehonatanvishna.OpenCommandVanguard/ASSETS_LICENSE.md
+      - install -Dm755 _flatpak_pkg/liberatedcommander.sh /app/bin/liberatedcommander
+      - python3 _flatpak_pkg/ico2png.py GeneralsMD/Code/Main/Generals.ico /app/share/icons/hicolor io.github.yehonatanvishna.LiberatedCommander
+      - install -Dm644 _flatpak_pkg/io.github.yehonatanvishna.LiberatedCommander.desktop /app/share/applications/io.github.yehonatanvishna.LiberatedCommander.desktop
+      - install -Dm644 _flatpak_pkg/io.github.yehonatanvishna.LiberatedCommander.metainfo.xml /app/share/metainfo/io.github.yehonatanvishna.LiberatedCommander.metainfo.xml
+      - install -Dm644 LICENSE.md /app/share/licenses/io.github.yehonatanvishna.LiberatedCommander/LICENSE.md
+      - install -Dm644 ASSETS_LICENSE.md /app/share/licenses/io.github.yehonatanvishna.LiberatedCommander/ASSETS_LICENSE.md
 
     sources:
       - type: dir
@@ -193,8 +193,8 @@ modules:
         skip:
           - build
       - type: dir
-        path: ../build/vanguard_dist
-        dest: _vanguard_dist
+        path: ../build/liberatedcommander_dist
+        dest: _liberatedcommander_dist
       - type: git
         url: https://github.com/TheSuperHackers/min-dx8-sdk.git
         commit: 7bddff8c01f5fb931c3cb73d4aa8e66d303d97bc
@@ -223,7 +223,7 @@ modules:
         path: ico2png.py
         dest: _flatpak_pkg
       - type: file
-        path: opencommand.sh
+        path: liberatedcommander.sh
         dest: _flatpak_pkg
       - type: file
         path: d3dx8d_shim.s
@@ -235,8 +235,8 @@ modules:
         path: d3dx8d.def
         dest: _flatpak_pkg
       - type: file
-        path: io.github.yehonatanvishna.OpenCommandVanguard.desktop
+        path: io.github.yehonatanvishna.LiberatedCommander.desktop
         dest: _flatpak_pkg
       - type: file
-        path: io.github.yehonatanvishna.OpenCommandVanguard.metainfo.xml
+        path: io.github.yehonatanvishna.LiberatedCommander.metainfo.xml
         dest: _flatpak_pkg

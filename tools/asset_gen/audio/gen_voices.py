@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Procedural military-radio voice generator for OpenCommand: Vanguard.
+"""Procedural military-radio voice generator for LiberatedCommander.
 
 Uses espeak-ng for speech synthesis and ffmpeg for tactical radio mastering.
 Outputs strictly mono 16-bit signed PCM WAV at 22050 Hz:
@@ -73,8 +73,8 @@ EVA_LINES: list[tuple[str, str]] = [
     ("eva_new_objective", "New tactical objective assigned."),
     ("eva_radar_online", "Radar network online."),
     ("eva_radar_offline", "Warning. Radar network offline."),
-    ("eva_hero_detected", "Alert. Hostile vanguard operative detected."),
-    ("eva_own_hero_detected", "Vanguard operative deployed."),
+    ("eva_hero_detected", "Alert. Hostile LiberatedCommander operative detected."),
+    ("eva_own_hero_detected", "LiberatedCommander operative deployed."),
 ]
 
 # ---------------------------------------------------------------------------
@@ -131,7 +131,7 @@ UNIT_LINES: dict[tuple[str, str, str], str] = {
     ("coa", "veh", "mov"): "Rolling out on vector.",
     ("coa", "veh", "atk"): "Main gun locked. Firing!",
     # Coalition Air
-    ("coa", "air", "sel"): "Vanguard wing on station.",
+    ("coa", "air", "sel"): "LiberatedCommander wing on station.",
     ("coa", "air", "mov"): "Adjusting flight path.",
     ("coa", "air", "atk"): "Payload inbound. Weapons free!",
     # Coalition Builder / Dozer
@@ -139,7 +139,7 @@ UNIT_LINES: dict[tuple[str, str, str], str] = {
     ("coa", "bld", "mov"): "Moving to build zone.",
     ("coa", "bld", "atk"): "Clearing the sector.",
     # Coalition Hero
-    ("coa", "hero", "sel"): "Vanguard operative ready for orders.",
+    ("coa", "hero", "sel"): "LiberatedCommander operative ready for orders.",
     ("coa", "hero", "mov"): "On the move, staying dark.",
     ("coa", "hero", "atk"): "Target acquired. Taking the shot.",
 
@@ -160,7 +160,7 @@ UNIT_LINES: dict[tuple[str, str, str], str] = {
     ("syn", "bld", "mov"): "Hauling to site.",
     ("syn", "bld", "atk"): "Demolishing obstruction.",
     # Syndicate Hero
-    ("syn", "hero", "sel"): "Syndicate vanguard online.",
+    ("syn", "hero", "sel"): "Syndicate operative online.",
     ("syn", "hero", "mov"): "Proceeding without hesitation.",
     ("syn", "hero", "atk"): "Eliminating priority target!",
 
@@ -293,7 +293,7 @@ def generate_all(out_dir: Path) -> dict:
     eva_events: list[dict] = []
     unit_events: list[dict] = []
 
-    with tempfile.TemporaryDirectory(prefix="opencommand_vo_") as td:
+    with tempfile.TemporaryDirectory(prefix="liberatedcommander_vo_") as td:
         tmp_dir = Path(td)
         with ThreadPoolExecutor(max_workers=6) as pool:
             futs = {}

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Generate all textures, MappedImage atlases, splash BMP, app icon, and .ANI cursors
-for OpenCommand: Vanguard.
+for LiberatedCommander.
 
 Outputs under ``--out-dir``:
 - ``Art/Textures/*.tga`` (512x512 BGRA UI atlases, screen textures, 3D model skins,
   ZHCA team-color skins, hardcoded engine textures, caustics, particle sprites)
 - ``Art/Terrain/*.tga`` (6 seamless 256x256 24-bit terrain tiles)
-- ``Data/INI/MappedImages/TextureSize_512/VanguardUI.ini``
-- ``Data/INI/MappedImages/HandCreated/VanguardScreens.ini``
+- ``Data/INI/MappedImages/TextureSize_512/LiberatedCommanderUI.ini``
+- ``Data/INI/MappedImages/HandCreated/LiberatedCommanderScreens.ini``
 - ``data/cursors/*.ANI`` (all 48 Win32 RIFF ACON cursors matching roster.CURSOR_NAMES)
 - ``Install_Final.bmp`` (640x480 24-bit splash bitmap with title overlay)
 
@@ -314,7 +314,7 @@ def generate_app_icon(size: int = 512) -> Image.Image:
     dr.line((cx, 128 * s, cx, 380 * s), fill=(66, 98, 142, 95), width=max(1, int(2 * s)))
     dr.line((cx - 122 * s, 254 * s, cx + 122 * s, 254 * s), fill=(66, 98, 142, 95), width=max(1, int(2 * s)))
 
-    # Bold Amber-Gold Double Chevron (Vanguard emblem)
+    # Bold Amber-Gold Double Chevron (LiberatedCommander emblem)
     def draw_chevron(y_top: float, thickness: float, span: float) -> None:
         pts = [
             (cx, y_top * s),
@@ -389,7 +389,7 @@ def generate_splash_bmp(title_src: Image.Image, out_path: Path) -> None:
     f_sub = load_font(13, bold=True)
     f_tag = load_font(11, bold=False)
 
-    title_text = "OPENCOMMAND: VANGUARD"
+    title_text = "LIBERATEDCOMMANDER"
     sub_text = "OPEN-SOURCE REAL-TIME STRATEGY"
     dr.text((34, 398), title_text, font=f_title, fill=(0, 0, 0, 220))
     dr.text((32, 396), title_text, font=f_title, fill=(246, 204, 102, 255))
@@ -1067,9 +1067,9 @@ def build_ui_sprites() -> List[Tuple[str, ImageRGBA]]:
 
 def build_emblems_and_portraits(app_icon: Image.Image) -> Tuple[List[Tuple[str, ImageRGBA]], Dict[str, Image.Image]]:
     sprites: List[Tuple[str, ImageRGBA]] = []
-    # App icon / VanguardLogo / SNHacker2_L
+    # App icon / LiberatedCommanderLogo / SNHacker2_L
     logo128 = pil_to_rgba(app_icon.resize((128, 128), Image.Resampling.LANCZOS))
-    sprites.append(("VanguardLogo", logo128))
+    sprites.append(("LiberatedCommanderLogo", logo128))
     sprites.append(("SNHacker2_L", logo128))
 
     emblems: Dict[str, Image.Image] = {}
@@ -1563,8 +1563,8 @@ def generate_all(out_dir: Path, update_icon: bool = False) -> Dict[str, int]:
                 "status": "NONE",
             })
 
-    (mi_hand_dir / "VanguardScreens.ini").write_text(
-        "; OpenCommand: Vanguard — HandCreated full-screen MappedImages\n\n"
+    (mi_hand_dir / "LiberatedCommanderScreens.ini").write_text(
+        "; LiberatedCommander — HandCreated full-screen MappedImages\n\n"
         + format_mapped_images_ini(screen_entries),
         encoding="utf-8",
     )
@@ -1622,8 +1622,8 @@ def generate_all(out_dir: Path, update_icon: bool = False) -> Dict[str, int]:
     all_entries.extend(e_emb)
     atlas_files.extend(f_emb)
 
-    (mi_512_dir / "VanguardUI.ini").write_text(
-        "; OpenCommand: Vanguard — 512x512 MappedImage Atlases\n\n"
+    (mi_512_dir / "LiberatedCommanderUI.ini").write_text(
+        "; LiberatedCommander — 512x512 MappedImage Atlases\n\n"
         + format_mapped_images_ini(all_entries),
         encoding="utf-8",
     )
@@ -1645,7 +1645,7 @@ def generate_all(out_dir: Path, update_icon: bool = False) -> Dict[str, int]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate OpenCommand: Vanguard textures, atlases, icon, splash, and cursors.")
+    parser = argparse.ArgumentParser(description="Generate LiberatedCommander textures, atlases, icon, splash, and cursors.")
     parser.add_argument("--out-dir", type=Path, required=True, help="Output root directory")
     parser.add_argument("--update-icon", action="store_true", help="Overwrite GeneralsMD/Code/Main/Generals.ico")
     args = parser.parse_args(argv)

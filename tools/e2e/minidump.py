@@ -2,8 +2,8 @@
 """Pure-Python Windows MDMP minidump parser and optional DWARF symbolizer.
 
 Parses ExceptionStream (6), ModuleListStream (4), and ThreadListStream (3)
-from x86 CrashMZ-*.dmp files produced by OpenCommand: Vanguard, scans the
-crashing thread stack for return addresses inside opencommand.exe, and
+from x86 CrashMZ-*.dmp files produced by LiberatedCommander, scans the
+crashing thread stack for return addresses inside liberatedcommander.exe, and
 optionally resolves them to function @ file:line via i686-w64-mingw32-addr2line
 inside org.freedesktop.Sdk//26.08.
 """
@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_EXE = REPO_ROOT / "build" / "mingw-w64-i686" / "GeneralsMD" / "opencommand.exe"
-DEFAULT_DEBUG = REPO_ROOT / "build" / "mingw-w64-i686" / "GeneralsMD" / "opencommand.exe.debug"
+DEFAULT_EXE = REPO_ROOT / "build" / "mingw-w64-i686" / "GeneralsMD" / "liberatedcommander.exe"
+DEFAULT_DEBUG = REPO_ROOT / "build" / "mingw-w64-i686" / "GeneralsMD" / "liberatedcommander.exe.debug"
 
 MINIDUMP_SIGNATURE = b"MDMP"
 STREAM_THREAD_LIST = 3
@@ -263,7 +263,7 @@ def analyze_minidump(
 
     target_mod = None
     for m in modules:
-        if m["basename"].lower() == "opencommand.exe":
+        if m["basename"].lower() == "liberatedcommander.exe":
             target_mod = m
             break
 
@@ -310,7 +310,7 @@ def analyze_minidump(
     if ctx.get("eip"):
         add_candidate(ctx["eip"], "eip")
 
-    # Scan crashing thread stack starting from ESP for return addresses in opencommand.exe
+    # Scan crashing thread stack starting from ESP for return addresses in liberatedcommander.exe
     if stack_mem and target_mod:
         scan_off = 0
         if stack_start is not None and ctx.get("esp") and stack_start <= ctx["esp"] < stack_start + len(stack_mem):

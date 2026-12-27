@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import shutil
 import struct
 import tempfile
 import unittest
@@ -170,6 +171,10 @@ class TestW3DWriter(unittest.TestCase):
 
 
 class TestTGAWriter(unittest.TestCase):
+    @unittest.skipUnless(
+        shutil.which("identify") and shutil.which("convert"),
+        "ImageMagick (identify/convert) is required for PNG round-trip",
+    )
     def test_tga_24_32_zhca_bmp_ico_png_atlas(self) -> None:
         img = tga_writer.ImageRGBA.new(8, 8, (10, 20, 30, 255))
         img.set_pixel(0, 0, (255, 0, 0, 200))
@@ -299,7 +304,7 @@ class TestDataChunk(unittest.TestCase):
 
 class TestMapWriter(unittest.TestCase):
     def test_exact_calc_map_crc(self) -> None:
-        sample = b"OpenCommand: Vanguard"
+        sample = b"LiberatedCommander"
         expected = 0
         for b in sample:
             hibit = 1 if (expected & 0x80000000) else 0
@@ -452,7 +457,7 @@ class TestSCBWriter(unittest.TestCase):
 class TestCSFWriter(unittest.TestCase):
     def test_csf_v3_bitwise_not_and_str(self) -> None:
         entries = [
-            ("GUI:Play", "Launch Vanguard"),
+            ("GUI:Play", "Launch LiberatedCommander"),
             ("VOX:Ready", "Ready for orders!", "v_ready.wav"),
             ("UNI:Greek", "Δelta Test"),
         ]
@@ -470,12 +475,12 @@ class TestCSFWriter(unittest.TestCase):
 
             lang_id, decoded = csf_writer.read_csf(csf_path)
             self.assertEqual(lang_id, 0)
-            self.assertEqual(decoded[0], ("GUI:Play", "Launch Vanguard", None))
+            self.assertEqual(decoded[0], ("GUI:Play", "Launch LiberatedCommander", None))
             self.assertEqual(decoded[1], ("VOX:Ready", "Ready for orders!", "v_ready.wav"))
             self.assertEqual(decoded[2], ("UNI:Greek", "Δelta Test", None))
 
             txt = str_path.read_text(encoding="utf-8")
-            self.assertIn('GUI:Play\n"Launch Vanguard"\nEND', txt)
+            self.assertIn('GUI:Play\n"Launch LiberatedCommander"\nEND', txt)
 
 
 class TestBigPacker(unittest.TestCase):

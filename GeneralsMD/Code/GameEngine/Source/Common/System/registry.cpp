@@ -117,7 +117,7 @@ Bool setUnsignedIntInRegistry( HKEY root, AsciiString path, AsciiString key, Uns
 
 Bool GetStringFromGeneralsRegistry(AsciiString path, AsciiString key, AsciiString& val)
 {
-	AsciiString fullPath = "SOFTWARE\\OpenCommand\\Vanguard";
+	AsciiString fullPath = "SOFTWARE\\LiberatedCommander";
 
 	fullPath.concat(path);
 	DEBUG_LOG(("GetStringFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
@@ -132,9 +132,9 @@ Bool GetStringFromGeneralsRegistry(AsciiString path, AsciiString key, AsciiStrin
 Bool GetStringFromRegistry(AsciiString path, AsciiString key, AsciiString& val)
 {
 #if RTS_GENERALS
-	AsciiString fullPath = "SOFTWARE\\OpenCommand\\Vanguard";
+	AsciiString fullPath = "SOFTWARE\\LiberatedCommander";
 #elif RTS_ZEROHOUR
-	AsciiString fullPath = "SOFTWARE\\OpenCommand\\Vanguard";
+	AsciiString fullPath = "SOFTWARE\\LiberatedCommander";
 #endif
 
 	fullPath.concat(path);
@@ -150,9 +150,9 @@ Bool GetStringFromRegistry(AsciiString path, AsciiString key, AsciiString& val)
 Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& val)
 {
 #if RTS_GENERALS
-	AsciiString fullPath = "SOFTWARE\\OpenCommand\\Vanguard";
+	AsciiString fullPath = "SOFTWARE\\LiberatedCommander";
 #elif RTS_ZEROHOUR
-	AsciiString fullPath = "SOFTWARE\\OpenCommand\\Vanguard";
+	AsciiString fullPath = "SOFTWARE\\LiberatedCommander";
 #endif
 
 	fullPath.concat(path);

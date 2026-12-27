@@ -1,1 +1,1 @@
-"""Unit tests for OpenCommand: Vanguard clean-room binary format writers."""
+"""Unit tests for LiberatedCommander clean-room binary format writers."""

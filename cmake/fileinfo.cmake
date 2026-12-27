@@ -2,7 +2,7 @@
 # for the executables and libraries we ship.
 
 # Other projects that build this code can set their own company name, for example on their CI.
-set(RTS_BUILD_COMPANY_NAME "OpenCommand Project" CACHE STRING "Company name in the Windows file info of the binaries")
+set(RTS_BUILD_COMPANY_NAME "LiberatedCommander Project" CACHE STRING "Company name in the Windows file info of the binaries")
 
 set(FILEINFO_COMPANY_NAME "${RTS_BUILD_COMPANY_NAME}")
 set(FILEINFO_COPYRIGHT "Electronic Arts, TheSuperHackers, Licensed under the terms of the GPL version 3 or later")

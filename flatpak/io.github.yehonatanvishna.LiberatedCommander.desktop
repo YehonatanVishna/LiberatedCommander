@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=OpenCommand: Vanguard
+Name=LiberatedCommander
 GenericName=Real-Time Strategy Game
 Comment=Standalone open-source 3D real-time strategy game
-Icon=io.github.yehonatanvishna.OpenCommandVanguard
-Exec=opencommand
+Icon=io.github.yehonatanvishna.LiberatedCommander
+Exec=liberatedcommander
 Terminal=false
 Categories=Game;StrategyGame;
-Keywords=RTS;Strategy;OpenCommand;Vanguard;
-StartupWMClass=opencommand.exe
+Keywords=RTS;Strategy;LiberatedCommander;
+StartupWMClass=liberatedcommander.exe
 StartupNotify=true

@@ -1,4 +1,4 @@
-"""Automated GUI & engine-contract regression tests for OpenCommand: Vanguard.
+"""Automated GUI & engine-contract regression tests for LiberatedCommander.
 
 Catches bugs like:
   - Nested USER containers swallowing child gadget events (SYSTEMCALLBACK = "[None]")
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-ASSETS_DIR = REPO_ROOT / "build" / "vanguard_assets"
+ASSETS_DIR = REPO_ROOT / "build" / "liberatedcommander_assets"
 WINDOW_DIR = ASSETS_DIR / "Window"
 INI_DIR = ASSETS_DIR / "Data" / "INI"
 
@@ -219,7 +219,7 @@ def _parse_window_transitions(path: Path) -> Dict[str, Tuple[Optional[bool], Lis
     return groups
 
 
-@unittest.skipUnless(WINDOW_DIR.is_dir(), "build/vanguard_assets not generated yet; run build_all.py first")
+@unittest.skipUnless(WINDOW_DIR.is_dir(), "build/liberatedcommander_assets not generated yet; run build_all.py first")
 class TestGUIContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

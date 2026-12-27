@@ -1,6 +1,6 @@
 /*
-**	OpenCommand: Vanguard
-**	Copyright 2026 OpenCommand Project / TheSuperHackers
+**	LiberatedCommander
+**	Copyright 2026 LiberatedCommander Project / TheSuperHackers
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -46,7 +46,7 @@ Intro::Intro()
 	// Skip splash automatically under -quickstart / -nologo (which set m_playIntro = FALSE).
 	if (TheGlobalData->m_playIntro)
 	{
-		m_allowedStateFlags |= 1u << IntroState_VanguardSplash;
+		m_allowedStateFlags |= 1u << IntroState_LiberatedCommanderSplash;
 	}
 }
 
@@ -71,7 +71,7 @@ void Intro::update()
 
 		switch (m_currentState)
 		{
-		case IntroState_VanguardSplash: doVanguardSplash(); break;
+		case IntroState_LiberatedCommanderSplash: doLiberatedCommanderSplash(); break;
 		case IntroState_Done: doPostIntro(); break;
 		}
 	}
@@ -81,7 +81,7 @@ void Intro::draw()
 {
 	switch (m_currentState)
 	{
-		case IntroState_VanguardSplash: drawDisplayEntities(); break;
+		case IntroState_LiberatedCommanderSplash: drawDisplayEntities(); break;
 	}
 }
 
@@ -91,7 +91,7 @@ Bool Intro::skipCurrentIntroStage()
 	Bool isSkipping = !isDone();
 	m_waitUntilMs = 0;
 
-	if (m_currentState == IntroState_VanguardSplash)
+	if (m_currentState == IntroState_LiberatedCommanderSplash)
 	{
 		enterNextState();
 	}
@@ -122,7 +122,7 @@ struct DisplaySetting
 	Bool centered;
 };
 
-void Intro::doVanguardSplash()
+void Intro::doLiberatedCommanderSplash()
 {
 	std::vector<DisplaySetting> settings;
 
@@ -130,10 +130,10 @@ void Intro::doVanguardSplash()
 	const Int screenWidth = TheDisplay->getWidth();
 	Int centerOffsetY = -Int(90 * resolutionScale);
 
-	if (TheMappedImageCollection != nullptr && TheMappedImageCollection->findImageByName("VanguardLogo") != nullptr)
+	if (TheMappedImageCollection != nullptr && TheMappedImageCollection->findImageByName("LiberatedCommanderLogo") != nullptr)
 	{
 		DisplaySetting setting;
-		setting.imageName = "VanguardLogo";
+		setting.imageName = "LiberatedCommanderLogo";
 		setting.centerOffsetY = centerOffsetY;
 		setting.sizeX = 160;
 		setting.sizeY = 160;
@@ -148,7 +148,7 @@ void Intro::doVanguardSplash()
 	{
 		DisplaySetting setting;
 		setting.font = "Consolas";
-		setting.text = L"OPENCOMMAND: VANGUARD";
+		setting.text = L"LIBERATEDCOMMANDER";
 		setting.sizeY = 36;
 		setting.centerOffsetY = centerOffsetY;
 		setting.bold = true;

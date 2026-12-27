@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pure-Python procedural RTS music sequencer & MP3 encoder for OpenCommand: Vanguard.
+"""Pure-Python procedural RTS music sequencer & MP3 encoder for LiberatedCommander.
 
 Synthesizes 10 original stereo tracks using array('f') wavetable oscillators,
 sub-bass, percussion, brass/string pads, arpeggiated motifs, Phrygian oud plucks,

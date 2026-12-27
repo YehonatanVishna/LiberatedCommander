@@ -1,6 +1,6 @@
 /*
-**	OpenCommand: Vanguard
-**	Copyright 2026 OpenCommand Project
+**	LiberatedCommander
+**	Copyright 2026 LiberatedCommander Project
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by

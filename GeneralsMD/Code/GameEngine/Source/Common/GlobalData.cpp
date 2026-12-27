@@ -1013,7 +1013,7 @@ GlobalData::GlobalData()
 	m_defaultStructureRubbleHeight = 1.0f;
 	m_weaponBonusSet = newInstance(WeaponBonusSet);
 
-	m_shellMapName.set("Maps\\ShellMapVanguard\\ShellMapVanguard.map");
+	m_shellMapName.set("Maps\\ShellMapLiberatedCommander\\ShellMapLiberatedCommander.map");
 	m_shellMapOn =TRUE;
 	m_playIntro = TRUE;
 	m_playSizzle = FALSE;
@@ -1385,7 +1385,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry()
 		if (!GetStringFromRegistry("", "UserDataLeafName", leafName))
 		{
 			// Use something, anything
-			leafName = "OpenCommand Vanguard Data";
+			leafName = "LiberatedCommander Data";
 		}
 
 		myDocumentsDirectory.concat(leafName);

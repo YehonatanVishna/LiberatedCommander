@@ -1,4 +1,4 @@
-"""Procedural audio, radio voice, and music generation for OpenCommand: Vanguard."""
+"""Procedural audio, radio voice, and music generation for LiberatedCommander."""
 
 from pathlib import Path
 

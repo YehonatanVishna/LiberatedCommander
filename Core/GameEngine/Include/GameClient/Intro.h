@@ -1,6 +1,6 @@
 /*
-**	OpenCommand: Vanguard
-**	Copyright 2026 OpenCommand Project / TheSuperHackers
+**	LiberatedCommander
+**	Copyright 2026 LiberatedCommander Project / TheSuperHackers
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -28,7 +28,7 @@ class Intro
 	enum IntroState
 	{
 		IntroState_Start,
-		IntroState_VanguardSplash,
+		IntroState_LiberatedCommanderSplash,
 		IntroState_Done,
 	};
 
@@ -64,7 +64,7 @@ private:
 
 	void enterNextState();
 
-	void doVanguardSplash();
+	void doLiberatedCommanderSplash();
 	void doPostIntro();
 	void doAsyncWait(UnsignedInt milliseconds);
 

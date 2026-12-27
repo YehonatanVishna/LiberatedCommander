@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.yehonatanvishna.LiberatedCommander</id>
+  <name>LiberatedCommander</name>
+  <summary>Standalone open-source 3D real-time strategy game</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.yehonatanvishna">
+    <name>LiberatedCommander Project Contributors</name>
+  </developer>
+  <description>
+    <p>
+      LiberatedCommander is an independent, clean-room, open-source 3D real-time strategy game featuring three distinct factions (Allied Coalition, Iron Syndicate, and Desert Insurgents), skirmish AI, five balanced multiplayer maps, an animated 3D main menu diorama, and an embedded open-source audio backend powered by miniaudio.
+    </p>
+    <p>
+      All bundled game assets are original clean-room works licensed under CC-BY-SA 4.0. No proprietary retail files are required to play.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/YehonatanVishna/LiberatedCommander</url>
+  <url type="bugtracker">https://github.com/YehonatanVishna/LiberatedCommander/issues</url>
+  <launchable type="desktop-id">io.github.yehonatanvishna.LiberatedCommander.desktop</launchable>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-realistic">moderate</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+</component>

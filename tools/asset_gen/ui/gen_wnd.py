@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the complete ~48-file .wnd UI layout suite for OpenCommand: Vanguard.
+"""Generate the complete ~48-file .wnd UI layout suite for LiberatedCommander.
 
 Every gadget ID and FunctionLexicon callback name is verified directly against
 the C++ source under ``GeneralsMD/`` and ``Core/``.
@@ -321,7 +321,7 @@ def build_main_menu() -> WndDocument:
     root.add(doc.panel("WinGrowMarker", (40, 114, 320, 466), color=THEME_BG_TRANS, border=THEME_BG_TRANS, status="ENABLED+NOINPUT+HIDDEN"))
 
     # Title branding + emblem
-    root.add(doc.panel("VanguardEmblem", (28, 22, 92, 86), color=THEME_BG_TRANS, border=THEME_BG_TRANS, image="VanguardLogo", status="ENABLED+IMAGE+NOINPUT", draw_cb="W3DGameWinDefaultDraw"))
+    root.add(doc.panel("LiberatedCommanderEmblem", (28, 22, 92, 86), color=THEME_BG_TRANS, border=THEME_BG_TRANS, image="LiberatedCommanderLogo", status="ENABLED+IMAGE+NOINPUT", draw_cb="W3DGameWinDefaultDraw"))
     root.add(doc.label("LabelTitle", (104, 24, 660, 62), "GUI:Title", font_size=24, font_bold=1, text_color=THEME_AMBER_HI))
     root.add(doc.label("LabelSubtitle", (106, 62, 540, 86), "GUI:Subtitle", font_size=11, text_color=THEME_TEXT))
     root.add(doc.label("LabelVersion", (500, 566, 782, 588), "GUI:Version", font_size=9, text_color=THEME_TEXT_DIM))
@@ -1088,7 +1088,7 @@ def generate_all(out_dir: Path) -> Dict[str, int]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate OpenCommand: Vanguard .wnd UI suite.")
+    parser = argparse.ArgumentParser(description="Generate LiberatedCommander .wnd UI suite.")
     parser.add_argument("--out-dir", type=Path, required=True, help="Output root directory")
     args = parser.parse_args(argv)
     stats = generate_all(args.out_dir)

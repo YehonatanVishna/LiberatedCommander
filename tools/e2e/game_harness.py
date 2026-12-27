@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reusable live Flatpak/Proton E2E test harness for OpenCommand: Vanguard."""
+"""Reusable live Flatpak/Proton E2E test harness for LiberatedCommander."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from tools.e2e import minidump, wnd_coords
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-APP_ID = "io.github.yehonatanvishna.OpenCommandVanguard"
+APP_ID = "io.github.yehonatanvishna.LiberatedCommander"
 DATA_DIR = (
     Path.home()
     / ".var"
@@ -29,7 +29,7 @@ DATA_DIR = (
     / "users"
     / "steamuser"
     / "Documents"
-    / "OpenCommand Vanguard Data"
+    / "LiberatedCommander Data"
 )
 CRASH_DIR = DATA_DIR / "CrashDumps"
 REPLAY_DIR = DATA_DIR / "Replays"
@@ -285,7 +285,7 @@ def _snapshot_files(folder: Path, pattern: str = "*") -> Set[str]:
 
 
 class GameSession:
-    """Manages a live Flatpak/Proton instance of OpenCommand: Vanguard."""
+    """Manages a live Flatpak/Proton instance of LiberatedCommander."""
 
     def __init__(
         self,
@@ -365,7 +365,7 @@ class GameSession:
             text=True,
         )
 
-        # Let Proton launch opencommand.exe and spin up wineserver BEFORE
+        # Let Proton launch liberatedcommander.exe and spin up wineserver BEFORE
         # running win32_driver.exe so the helper attaches to the same wineserver.
         time.sleep(5.0)
 

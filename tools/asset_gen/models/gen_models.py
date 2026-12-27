@@ -1,4 +1,4 @@
-"""Procedural W3D model and animation generator for OpenCommand: Vanguard.
+"""Procedural W3D model and animation generator for LiberatedCommander.
 
 Generates:
   - All 32 playable buildings from roster.BUILDINGS
@@ -1289,7 +1289,7 @@ def _build_world_models() -> Dict[str, Tuple[PartCollector, int]]:
     c.add(MAT_METAL_DARK, cylinder(0.0, 0.0, 12.0, 0.6, 0.45, 22.0, segs=6))
     c.add(MAT_HOUSECOLOR, sloped_hull(4.8, 0.0, 19.5, 9.2, 0.9, 1.5, 0.5, 5.5, front_offset=-3.8))
 
-    # Vanguard beacon diamond pylon
+    # LiberatedCommander beacon diamond pylon
     c = reg("prop_beacon")
     c.add(MAT_METAL_DARK, cylinder(0.0, 0.0, 1.2, 4.2, 2.8, 2.4, segs=8))
     c.add(MAT_HOUSECOLOR, octa_diamond(0.0, 0.0, 10.0, 2.8, 2.8, 6.2))
@@ -1529,7 +1529,7 @@ def generate_all(out_dir: Path) -> dict:
 
 
 def _main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate OpenCommand: Vanguard W3D models and animations.")
+    parser = argparse.ArgumentParser(description="Generate LiberatedCommander W3D models and animations.")
     parser.add_argument("--out", required=True, type=Path, help="Output root directory (writes Art/W3D/*.w3d)")
     args = parser.parse_args(argv)
     summary = generate_all(args.out)

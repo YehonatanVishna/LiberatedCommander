@@ -285,7 +285,7 @@ void ReleaseCrash(const char *reason)
 // crash error message changed again 8/22/03 M Lorenzen... made this message box modal to the system so it will appear on top of any task-modal windows, splash-screen, etc.
 	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
 	{
-		::MessageBox(nullptr, "OpenCommand: Vanguard encountered a serious error and must close. Please check the logs and report the issue to the project maintainers.",
+		::MessageBox(nullptr, "LiberatedCommander encountered a serious error and must close. Please check the logs and report the issue to the project maintainers.",
 			"Technical Difficulties...",
 			MB_OK|MB_SYSTEMMODAL|MB_ICONERROR);
 	}

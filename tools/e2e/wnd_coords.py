@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WINDOW_DIR = REPO_ROOT / "build" / "vanguard_assets" / "Window"
+WINDOW_DIR = REPO_ROOT / "build" / "liberatedcommander_assets" / "Window"
 
 INTERACTIVE_TYPES = {
     "PUSHBUTTON",

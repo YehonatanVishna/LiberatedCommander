@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline static End-to-End engine-contract tests for OpenCommand: Vanguard.
+"""Offline static End-to-End engine-contract tests for LiberatedCommander.
 
 Validates real engine parsing & runtime contracts across generated maps,
 MapCache.ini, .wnd layouts, C++ GUI callbacks/types, W3D geometry/animations,
@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import struct
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
@@ -32,14 +34,14 @@ from tools.asset_gen.formats.w3d_writer import (
 from tools.e2e import wnd_coords
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ASSETS_DIR = REPO_ROOT / "build" / "vanguard_assets"
-DIST_DIR = REPO_ROOT / "build" / "vanguard_dist"
+ASSETS_DIR = REPO_ROOT / "build" / "liberatedcommander_assets"
+DIST_DIR = REPO_ROOT / "build" / "liberatedcommander_dist"
 WINDOW_DIR = ASSETS_DIR / "Window"
 INI_DIR = ASSETS_DIR / "Data" / "INI"
 MAPS_DIR = ASSETS_DIR / "Maps"
 W3D_DIR = ASSETS_DIR / "Art" / "W3D"
-EXE_PATH = REPO_ROOT / "build" / "mingw-w64-i686" / "GeneralsMD" / "opencommand.exe"
-APP_ID = "io.github.yehonatanvishna.OpenCommandVanguard"
+EXE_PATH = REPO_ROOT / "build" / "mingw-w64-i686" / "GeneralsMD" / "liberatedcommander.exe"
+APP_ID = "io.github.yehonatanvishna.LiberatedCommander"
 
 # Online-only GameSpy/WOL/Buddy screens that are intentionally not shipped offline
 ONLINE_ONLY_WNDS = {
@@ -371,7 +373,7 @@ def _all_non_online_gui_cpp_files() -> List[Path]:
     return files
 
 
-@unittest.skipUnless(ASSETS_DIR.is_dir(), "build/vanguard_assets not generated yet")
+@unittest.skipUnless(ASSETS_DIR.is_dir(), "build/liberatedcommander_assets not generated yet")
 class TestStaticE2EContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -482,7 +484,7 @@ class TestStaticE2EContracts(unittest.TestCase):
             if not has_supply:
                 problems.append(f"{mf.name}: no SupplyDock/supply object found")
 
-            if mf.name != "ShellMapVanguard.map":
+            if mf.name != "ShellMapLiberatedCommander.map":
                 for p_idx in (1, 2):
                     for prefix in ("InnerPerimeter", "OuterPerimeter"):
                         if f"{prefix}{p_idx}" not in triggers:
@@ -997,7 +999,7 @@ class TestStaticE2EContracts(unittest.TestCase):
         problems: List[str] = []
 
         if (WINDOW_DIR / "Window").exists():
-            problems.append("Stale nested build/vanguard_assets/Window/Window directory exists (duplicate .wnd files packed into BIG)")
+            problems.append("Stale nested build/liberatedcommander_assets/Window/Window directory exists (duplicate .wnd files packed into BIG)")
 
         scheme_path = INI_DIR / "ControlBarScheme.ini"
         if not scheme_path.is_file():
@@ -1388,6 +1390,8 @@ class TestStaticE2EContracts(unittest.TestCase):
 
         self.assertEqual(problems, [], "Campaign map contract failures:\n  - " + "\n  - ".join(problems[:60]))
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Flatpak bundle checks are Linux-only")
+    @unittest.skipUnless(shutil.which("flatpak"), "flatpak CLI is not installed")
     def test_flatpak_bundle_and_binary_hygiene(self) -> None:
         """Verify Flatpak --check/--version, zero proprietary DLL imports, and dist freshness."""
         chk = subprocess.run(["flatpak", "run", APP_ID, "--check"], capture_output=True, text=True, timeout=20)
@@ -1395,7 +1399,7 @@ class TestStaticE2EContracts(unittest.TestCase):
         ver = subprocess.run(["flatpak", "run", APP_ID, "--version"], capture_output=True, text=True, timeout=20)
         self.assertEqual(ver.returncode, 0, f"flatpak --version failed: {ver.stderr}")
 
-        # Verify zero proprietary DLL imports in built opencommand.exe
+        # Verify zero proprietary DLL imports in built liberatedcommander.exe
         if EXE_PATH.is_file():
             obj = subprocess.run(
                 [
@@ -1418,22 +1422,22 @@ class TestStaticE2EContracts(unittest.TestCase):
 
         # Check installed Flatpak binary/assets freshness vs workspace build/
         fp_ls = subprocess.run(
-            ["flatpak", "run", "--command=bash", APP_ID, "-lc", "ls -la /app/share/opencommand/opencommand.exe /app/share/opencommand/*.big && cat /app/share/opencommand/build-info.txt"],
+            ["flatpak", "run", "--command=bash", APP_ID, "-lc", "ls -la /app/share/liberatedcommander/liberatedcommander.exe /app/share/liberatedcommander/*.big && cat /app/share/liberatedcommander/build-info.txt"],
             capture_output=True,
             text=True,
             timeout=20,
         )
-        self.assertEqual(fp_ls.returncode, 0, f"Could not inspect Flatpak /app/share/opencommand: {fp_ls.stderr}")
+        self.assertEqual(fp_ls.returncode, 0, f"Could not inspect Flatpak /app/share/liberatedcommander: {fp_ls.stderr}")
 
         if EXE_PATH.is_file():
-            m = re.search(r"opencommand\.exe", fp_ls.stdout)
+            m = re.search(r"liberatedcommander\.exe", fp_ls.stdout)
             self.assertIsNotNone(m)
-            # Compare exact size between workspace opencommand.exe and Flatpak opencommand.exe
+            # Compare exact size between workspace liberatedcommander.exe and Flatpak liberatedcommander.exe
             local_sz = EXE_PATH.stat().st_size
-            m_sz = re.search(r"\s(\d+)\s+[A-Z][a-z]{2}\s+\d+\s+[\d:]+\s+/app/share/opencommand/opencommand\.exe", fp_ls.stdout)
+            m_sz = re.search(r"\s(\d+)\s+[A-Z][a-z]{2}\s+\d+\s+[\d:]+\s+/app/share/liberatedcommander/liberatedcommander\.exe", fp_ls.stdout)
             if m_sz and int(m_sz.group(1)) != local_sz:
                 self.fail(
-                    f"Flatpak opencommand.exe ({m_sz.group(1)} bytes) differs from workspace build "
+                    f"Flatpak liberatedcommander.exe ({m_sz.group(1)} bytes) differs from workspace build "
                     f"({local_sz} bytes) — Flatpak bundle is stale!"
                 )
 

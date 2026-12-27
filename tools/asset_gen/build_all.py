@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Master reproducible asset build orchestrator for OpenCommand: Vanguard.
+"""Master reproducible asset build orchestrator for LiberatedCommander.
 
 Runs every clean-room generator in order into <assets_dir> (default:
-build/vanguard_assets/) and packs distributable BIGF archives + loose
+build/liberatedcommander_assets/) and packs distributable BIGF archives + loose
 Win32-required files (data/cursors/*.ANI, Install_Final.bmp) into <dist_dir>
-(default: build/vanguard_dist/).
+(default: build/liberatedcommander_dist/).
 
 Usage:
     python3 tools/asset_gen/build_all.py
@@ -89,11 +89,11 @@ def _pack_archives(assets_dir: Path, dist_dir: Path) -> Dict[str, Tuple[int, int
     dist_dir.mkdir(parents=True, exist_ok=True)
 
     archive_specs = [
-        ("DataVanguard.big", ["Data/INI", "Data/english", "Data/English", "Data/Generals.str", "Data/Scripts"], ()),
-        ("ArtVanguard.big", ["Art"], ()),
-        ("AudioVanguard.big", ["Data/Audio"], ()),
-        ("MapsVanguard.big", ["Maps"], ()),
-        ("WindowVanguard.big", ["Window"], ()),
+        ("DataLiberatedCommander.big", ["Data/INI", "Data/english", "Data/English", "Data/Generals.str", "Data/Scripts"], ()),
+        ("ArtLiberatedCommander.big", ["Art"], ()),
+        ("AudioLiberatedCommander.big", ["Data/Audio"], ()),
+        ("MapsLiberatedCommander.big", ["Maps"], ()),
+        ("WindowLiberatedCommander.big", ["Window"], ()),
     ]
 
     packed: Dict[str, Tuple[int, int]] = {}
@@ -190,7 +190,7 @@ def build_all(
         print(f"       Done in {time.perf_counter() - t:.2f}s ({summary['loose']})")
 
     total_s = time.perf_counter() - t0
-    print(f"\nOpenCommand: Vanguard asset build finished in {total_s:.2f}s")
+    print(f"\nLiberatedCommander asset build finished in {total_s:.2f}s")
     print(f"  Loose assets: {assets_dir}")
     if not loose_only:
         print(f"  Dist bundle:  {dist_dir}")
@@ -198,9 +198,9 @@ def build_all(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Build all OpenCommand: Vanguard clean-room assets.")
-    ap.add_argument("--assets-dir", type=Path, default=REPO_ROOT / "build" / "vanguard_assets")
-    ap.add_argument("--dist-dir", type=Path, default=REPO_ROOT / "build" / "vanguard_dist")
+    ap = argparse.ArgumentParser(description="Build all LiberatedCommander clean-room assets.")
+    ap.add_argument("--assets-dir", type=Path, default=REPO_ROOT / "build" / "liberatedcommander_assets")
+    ap.add_argument("--dist-dir", type=Path, default=REPO_ROOT / "build" / "liberatedcommander_dist")
     ap.add_argument("--no-audio", action="store_true", help="Skip audio generation for faster iteration.")
     ap.add_argument("--loose-only", action="store_true", help="Only generate loose files, skip BIGF packing.")
     ap.add_argument("--clean", action="store_true", help="Delete output directories before building.")

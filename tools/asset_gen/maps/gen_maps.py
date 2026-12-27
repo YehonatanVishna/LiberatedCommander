@@ -1,4 +1,4 @@
-"""Generator for OpenCommand: Vanguard maps, 128x128 preview TGAs, and MapCache.ini.
+"""Generator for LiberatedCommander maps, 128x128 preview TGAs, and MapCache.ini.
 
 Generates:
   - Dustbowl_Valley   (2P Desert,    160x160, border 10, weather NORMAL)
@@ -6,7 +6,7 @@ Generates:
   - Frostline_Ridge   (4P Snow,      200x200, border 10, weather SNOW)
   - Iron_Metropolis   (4P Urban,     200x200, border 10, weather NORMAL, city grid)
   - Six_Peaks_Basin   (6P Desert,    240x240, border 10, weather NORMAL)
-  - ShellMapVanguard  (2P Desert/Dusk 3D Main Menu diorama, 120x120, border 10)
+  - ShellMapLiberatedCommander  (2P Desert/Dusk 3D Main Menu diorama, 120x120, border 10)
   - Maps/MapCache.ini (exact Zero Hour CRC + fileSize for ALL 6 maps)
 
 All terrain class names strictly come from roster.TERRAIN_TYPES and all world
@@ -806,13 +806,13 @@ def build_six_peaks_basin() -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]]:
 
 
 # ---------------------------------------------------------------------------
-# Map 6: ShellMapVanguard (Scenic 3D Main Menu diorama, 120x120)
+# Map 6: ShellMapLiberatedCommander (Scenic 3D Main Menu diorama, 120x120)
 # ---------------------------------------------------------------------------
 
-def build_shell_map_vanguard() -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]]:
+def build_shell_map_liberatedcommander() -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]]:
     pw, ph = 120, 120
-    mb = MapBuilder("ShellMapVanguard", pw, ph, BORDER)
-    mb.set_world_info(weather="NORMAL", map_name="Vanguard Command")
+    mb = MapBuilder("ShellMapLiberatedCommander", pw, ph, BORDER)
+    mb.set_world_info(weather="NORMAL", map_name="LiberatedCommander")
     mb.add_standard_skirmish_sides(include_subfactions=False)
 
     # Dramatic golden-hour dusk lighting for main menu showcase
@@ -906,7 +906,7 @@ def build_shell_map_vanguard() -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]
         tech_pos.append((wx, wy, 0.0))
     for bx, by in [(54.0, 44.0), (66.0, 76.0)]:
         wx, wy = _p2w(bx, by)
-        mb.add_object(_assert_object("VanguardBeacon"), wx, wy, 0.0)
+        mb.add_object(_assert_object("LiberatedCommanderBeacon"), wx, wy, 0.0)
     mb.add_object(_assert_object("CivilianBuilding01"), *_p2w(59.0, 46.0), 0.0, angle=0.3)
     mb.add_object(_assert_object("CivilianBuilding02"), *_p2w(56.0, 74.0), 0.0, angle=-0.2)
 
@@ -929,7 +929,7 @@ def build_shell_map_vanguard() -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]
 
 CAMPAIGN_MAP_SPECS = [
     # (new map name, world display name, player faction, enemy faction, base builder)
-    ("Campaign_USA", "Campaign: Allied Vanguard", "America", "China", "build_dustbowl_valley"),
+    ("Campaign_USA", "Campaign: Allied Liberation", "America", "China", "build_dustbowl_valley"),
     ("Campaign_China", "Campaign: Syndicate Advance", "China", "GLA", "build_emerald_crossing"),
     ("Campaign_GLA", "Campaign: Insurgent Storm", "GLA", "America", "build_six_peaks_basin"),
 ]
@@ -1015,12 +1015,12 @@ MAP_BUILDERS = [
     build_frostline_ridge,
     build_iron_metropolis,
     build_six_peaks_basin,
-    build_shell_map_vanguard,
+    build_shell_map_liberatedcommander,
 ]
 
 
 def generate_all(out_dir: Path) -> Dict[str, object]:
-    """Generate all 5 Skirmish/MP maps + ShellMapVanguard + TGAs + MapCache.ini."""
+    """Generate all 5 Skirmish/MP maps + ShellMapLiberatedCommander + TGAs + MapCache.ini."""
     out_dir = Path(out_dir)
     maps_dir = out_dir / "Maps"
     maps_dir.mkdir(parents=True, exist_ok=True)
@@ -1087,7 +1087,7 @@ def generate_all(out_dir: Path) -> Dict[str, object]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate OpenCommand: Vanguard maps and MapCache.ini.")
+    parser = argparse.ArgumentParser(description="Generate LiberatedCommander maps and MapCache.ini.")
     parser.add_argument("--out", required=True, help="Output root directory (e.g. build/content).")
     args = parser.parse_args(argv)
     info = generate_all(Path(args.out))

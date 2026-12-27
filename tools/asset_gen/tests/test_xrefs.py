@@ -1,4 +1,4 @@
-"""Cross-reference integrity validator for OpenCommand: Vanguard assets.
+"""Cross-reference integrity validator for LiberatedCommander assets.
 
 Validates that every reference across generated INIs, WNDs, W3Ds, MappedImages,
 Audio, Cursors, Maps, SCBs, and BIGF archives resolves cleanly.
@@ -23,8 +23,8 @@ from tools.asset_gen.formats.w3d_writer import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-ASSETS_DIR = REPO_ROOT / "build" / "vanguard_assets"
-DIST_DIR = REPO_ROOT / "build" / "vanguard_dist"
+ASSETS_DIR = REPO_ROOT / "build" / "liberatedcommander_assets"
+DIST_DIR = REPO_ROOT / "build" / "liberatedcommander_dist"
 
 # 71 required startup INI paths (base path without .ini)
 REQUIRED_STARTUP_INI_BASES = [
@@ -138,7 +138,7 @@ def _collect_ini_names(root: Path, keyword: str) -> Set[str]:
     return names
 
 
-@unittest.skipUnless(ASSETS_DIR.is_dir(), "build/vanguard_assets not generated yet; run build_all.py first")
+@unittest.skipUnless(ASSETS_DIR.is_dir(), "build/liberatedcommander_assets not generated yet; run build_all.py first")
 class TestAssetCrossReferences(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -315,9 +315,9 @@ class TestAssetCrossReferences(unittest.TestCase):
         self.assertEqual(sk_scb.get("players"), ["SkirmishAmerica", "SkirmishChina", "SkirmishGLA"])
         self.assertGreaterEqual(len(sk_scb.get("teams", [])), 12)
 
-    @unittest.skipUnless(DIST_DIR.is_dir(), "build/vanguard_dist not generated yet")
+    @unittest.skipUnless(DIST_DIR.is_dir(), "build/liberatedcommander_dist not generated yet")
     def test_dist_big_archives_and_no_proprietary_dlls(self) -> None:
-        expected_bigs = ["DataVanguard.big", "ArtVanguard.big", "AudioVanguard.big", "MapsVanguard.big", "WindowVanguard.big"]
+        expected_bigs = ["DataLiberatedCommander.big", "ArtLiberatedCommander.big", "AudioLiberatedCommander.big", "MapsLiberatedCommander.big", "WindowLiberatedCommander.big"]
         for name in expected_bigs:
             p = DIST_DIR / name
             self.assertTrue(p.is_file(), f"Missing archive {p}")

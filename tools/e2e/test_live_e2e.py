@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live Flatpak/Proton End-to-End tests for OpenCommand: Vanguard.
+"""Live Flatpak/Proton End-to-End tests for LiberatedCommander.
 
 Drives the real running game via pure Win32 automation (win32_driver.exe),
 captures screenshots via spectacle on Wayland, detects crashes + symbolizes
@@ -9,6 +9,8 @@ CrashMZ-*.dmp minidumps, and asserts UI/navigation/gameplay state transitions.
 from __future__ import annotations
 
 import re
+import shutil
+import sys
 import time
 import unittest
 from pathlib import Path
@@ -33,6 +35,8 @@ def _format_crashes(crashes: List[Dict[str, Any]]) -> str:
     return "\n\n".join(parts)
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"), "Live Flatpak/Proton tests are Linux-only")
+@unittest.skipUnless(shutil.which("flatpak"), "flatpak CLI is not installed")
 class TestLiveE2E(unittest.TestCase):
     session: Optional[game_harness.GameSession] = None
     screenshots: List[str] = []
@@ -115,7 +119,7 @@ class TestLiveE2E(unittest.TestCase):
         self.assertIsNotNone(st, "Game window status returned None")
         assert st is not None
         title = st.get("title", "")
-        self.assertIn("OpenCommand: Vanguard", title, f"Unexpected window title: {title!r}")
+        self.assertIn("LiberatedCommander", title, f"Unexpected window title: {title!r}")
         self.assertNotRegex(title, TRADEMARK_RE, f"Trademark leaked in window title: {title!r}")
         cw, ch = st["client_w"], st["client_h"]
         self.assertGreaterEqual(cw, 1000, f"Unexpected client width: {cw}")

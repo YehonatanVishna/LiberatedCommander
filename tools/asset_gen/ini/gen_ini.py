@@ -1,4 +1,4 @@
-"""Master entry point for generating the OpenCommand: Vanguard INI data suite.
+"""Master entry point for generating the LiberatedCommander INI data suite.
 
 Usage:
     python3 -m tools.asset_gen.ini.gen_ini --out <dir>
@@ -43,7 +43,7 @@ def generate_all(out_dir: Path) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate OpenCommand: Vanguard INI suite")
+    parser = argparse.ArgumentParser(description="Generate LiberatedCommander INI suite")
     parser.add_argument("--out", required=True, type=Path, help="Output root directory")
     args = parser.parse_args()
     summary = generate_all(args.out)
