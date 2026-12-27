@@ -1,0 +1,25 @@
+# LiberatedCommander Godot port files use LF line endings on every checkout for byte-deterministic specs and hashes.
+
+/Cargo.toml text eol=lf
+/Cargo.lock text eol=lf
+/rust-toolchain.toml text eol=lf
+/clippy.toml text eol=lf
+/.gitattributes text eol=lf
+/.github/workflows/godot-port.yml text eol=lf
+/.github/CODEOWNERS text eol=lf
+/crates/** text eol=lf
+/godot/project.godot text eol=lf
+/godot/*.gdextension text eol=lf
+/godot/*.gdextension.uid text eol=lf
+/godot/**/*.tscn text eol=lf
+/scripts/*.py text eol=lf
+/scripts/*.ps1 text eol=lf
+/scripts/*.sh text eol=lf
+/tools/asset_gen/godot_port/**/*.py text eol=lf
+/tools/asset_gen/spec_freeze.py text eol=lf
+/tools/asset_gen/tests/godot_port/**/*.py text eol=lf
+/docs/godot-port/** text eol=lf
+/Tests/godot_e2e/** text eol=lf
+
+# Keep LICENSE.md verbatim on disk regardless of platform (never line-ending-mangled).
+/LICENSE.md -text
