@@ -6,7 +6,7 @@
 3. `crates/lc-data/tests/fixtures/data/**` (committed canonical snapshot of the 28 exported `.data` files: 19 root files + 9 `maps/<id>.data`).
 4. `crates/lc-data/tests/p1e_database_golden.rs` (integration tests loading all 28 fixture files via `include_bytes!`, semantics lookup, and negative mutations).
 5. `crates/lc-gdext/Cargo.toml`, `crates/lc-gdext/src/lib.rs`, and new `crates/lc-gdext/src/data_catalog.rs` (`DataCatalog` Godot class loading every `.data` through Godot `FileAccess` and calling `lc-data`).
-6. `godot/shaders/team_color.gdshader` (team-color instance shader used by the gate).
+6. `godot/shaders/team_color.gdshader` and its Godot-generated companion `godot/shaders/team_color.gdshader.uid` (team-color instance shader used by the gate).
 7. `Tests/godot_e2e/phase1_exit_gate.gd` (headless Godot Phase 1 exit-gate scene script).
 8. `scripts/run_godot_phase1_gate.py` (cross-platform driver: builds self-contained synthetic export fixture, generates temp Godot project, imports, exports `.pck`, runs gate from `.pck`).
 9. `tools/asset_gen/godot_port/phase1_fixture.py` (pure-stdlib self-contained synthetic export fixture builder used by the driver; no Pillow/PIL/gen_textures, no subprocess in production code).
