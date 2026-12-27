@@ -603,6 +603,15 @@ def build_strings() -> Dict[str, str]:
         s[f"ACADEMY:{k}"] = v
 
     for k, v in {
+        "America": "Allied Coalition",
+        "China": "Iron Syndicate",
+        "GLA": "Desert Insurgents",
+        "Observer": "Observer",
+        "Civilian": "Civilian",
+    }.items():
+        s[f"SIDE:{k}"] = v
+
+    for k, v in {
         "0": "None",
         "1": "Team 1",
         "2": "Team 2",

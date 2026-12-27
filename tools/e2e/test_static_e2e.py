@@ -953,6 +953,13 @@ class TestStaticE2EContracts(unittest.TestCase):
         dynamic_keys: List[str] = []
         dynamic_keys += [f"NUMBER:{i}" for i in range(10)]
         dynamic_keys += ["LABEL:FORMATION", "Team:0", "Team:1", "Team:2", "Team:3", "Team:4", "Team:AI"]
+        dynamic_keys += [f"SIDE:{side}" for side in ("America", "China", "GLA", "Observer", "Civilian")]
+        pt_path = INI_DIR / "PlayerTemplate.ini"
+        if pt_path.is_file():
+            for side in sorted(set(re.findall(r"^\s*Side\s*=\s*(\S+)", pt_path.read_text(encoding="utf-8", errors="ignore"), re.MULTILINE))):
+                key = f"SIDE:{side}"
+                if key not in dynamic_keys:
+                    dynamic_keys.append(key)
         dynamic_keys += [f"SCIENCE:Rank{i}" for i in range(1, 6)]
         dynamic_keys += [f"GUI:Rank{i}" for i in range(1, 6)]
         dynamic_keys += [f"GUI:AntiAliasing{i}" for i in range(4)]
