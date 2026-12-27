@@ -1,14 +1,14 @@
 # HANDOFF NOTE — LiberatedCommander Godot 4 + Rust Rewrite (Phase 1 Post-Canary)
 
 **Date:** 2026-12-27
-**Branch:** `feature/gddot-rewrite` (tracking `origin/feature/gddot-rewrite`, ahead 7 — local through `b4d5ee20b`, last pushed `dc7e8eeb0`; do **not** push without explicit user request)
+**Branch:** `feature/gddot-rewrite` (tracking `origin/feature/gddot-rewrite`, ahead 12 ? local through this `HANDOFF.md` commit, previous ledger `0237a264b`, last pushed `dc7e8eeb0`; do **not** push without explicit user request)
 **Base:** `main` (`7258b42d9`, local ahead 1 of `origin/main` — do **not** modify or push `main` without explicit user approval per `PLAN.md` §13.9)
-**Current HEAD:** `b4d5ee20b` (before this `HANDOFF.md` update commit)
+**Current HEAD:** `0237a264b` (before this `HANDOFF.md` update commit)
 **Working tree:** CLEAN (only `HANDOFF.md` updated)
 
 ---
 
-## 1. Completed Work (12 Landed Increments in `docs/godot-port/INCREMENTS.tsv`)
+## 1. Completed Work (13 Landed Increments in `docs/godot-port/INCREMENTS.tsv`)
 
 ### Phase 0 — Toolchain, Spec Freeze & Workspace Skeleton (`INC-P0-A`..`INC-P0-F`, COMPLETE)
 - Toolchain pinned: Rust `1.101.0` MSVC, Godot `4.7.2-stable`, `godot-rust`/`gdext` `=0.5.6` (`api-4-7`), Python `3.12.10` + Pillow `13.0.0`.
@@ -28,7 +28,7 @@
 - **`INC-C3`** (`7309083d5` + `7d90033e7`): `lc-sim` `crates/lc-sim/src/combat.rs` armor matrix & damage/health resolution slice + `crates/lc-sim/tests/c3_damage_golden.rs` + 9 `SIM_INVARIANTS.tsv` rows (`SI-C3-01..09`). 12 new Rust tests (8 unit + 4 integration), 596 non-test LOC, 3 rounds, 16 valid, 1 FP, 0 open.
 - Workspace totals after C3: **63/63 Rust tests** (debug & release, 0 ignored), **84,305 oracle assertions**.
 
-### Phase 1 Post-Canary (`INC-P1-A` PUSHED; `INC-P1-B` & `INC-P1-C` LANDED LOCALLY)
+### Phase 1 Post-Canary (`INC-P1-A` PUSHED; `INC-P1-B`, `INC-P1-C` & `INC-P1-D` LANDED LOCALLY)
 - **`INC-P1-A`** (spec `0112220af`, code `085767acd`, ledger `dc7e8eeb0`, pushed):
   - `w3d_reader.py` (1,008 lines) + `glb_writer.py` (1,215 lines) + `test_w3d_and_glb_exporter.py` (12 tests, 0 skips) + `scripts/ci_phase0.py`.
   - Metrics: `non_test_diff_lines=2224`, `tests_added=12`, `cargo_tests_passed=63`, `cargo_tests_ignored=0`, `oracle_assertions_passed=84305`, `review_rounds=3`, `findings_valid=30`, `findings_false_pos=0`, `open_findings=0`, `status=landed`.
@@ -56,17 +56,22 @@
     - Full `scripts/ci_phase0.py` green + `test_spec_freeze` 16/16 OK.
   - Deferred non-blocking follow-ups from R2 Spec Review (not defects against `INC-P1-C.md`): `A2-6` mirroring `TRUTHFUL_DESC_OVERRIDES` into legacy `DESC:*`/`TOOLTIP:*`, `A2-7` exporting `LifetimeUpdate.MaxLifetime`, `A2-11` exporting `SkirmishBuildList` `Angle`.
 
+- **`INC-P1-D`** (spec `fdb6be7d0`, code `96e34dfe0`, ledger `0237a264b`, local):
+  - `tools/asset_gen/export_godot/map_exporter.py` (1,826 lines, pure stdlib): builds all 9 map payloads from `gen_maps` in-memory builders with `map_reader` parity, `maps/<id>.data`, `maps_manifest.data`, 128x128 `preview.png`, and baked 256x256 `minimap.png`; strict schema/trademark/trigger/waypoint/canonical-coord validation and atomic 28-file staging with rollback.
+  - `tools/asset_gen/export_godot.py` (1,730 lines, pure stdlib; runnable CLI): stages all Phase 1 exporters in sibling temp dirs, validates the complete assets/data/licenses tree (19 root `.data` + 9 maps, 94 GLBs/11 infantry 4-clip models + material textures, 48 cursors/96 frames, 144 audio files/events, 200 mapped images, 9 maps/previews/minimaps, 15 tables, fonts/licenses, all xrefs, 14 upgrades, 9 grantable sciences, trademark firewall, canonical JSON byte equality, strict tree/dir sets), and atomically commits with backup/rollback.
+  - `tools/asset_gen/tests/godot_port/test_maps_and_orchestrator_exporters.py` (2,113 lines, 12 tests, 0 skips) + `scripts/ci_phase0.py` registration.
+  - Metrics: `non_test_diff_lines=3557`, `tests_added=12`, `cargo_tests_passed=63`, `cargo_tests_ignored=0`, `oracle_assertions_passed=84305`, `review_rounds=3`, `findings_valid=40` (`18` R1 + `14` R2 + `8` R3), `findings_false_pos=1`, `open_findings=0`, `status=landed`.
+  - Real-asset verification against `build/liberatedcommander_assets`: full export validates green (509 output files; 94 GLBs, 144 audio, 96 cursor frames, 119 textures, 6 terrain, 200 mapped images, 48 cursors, 9 maps, 28 `.data` files, 3 fonts + license) deterministically.
+  - Key fixes from 3 review rounds: relative `..` + symlink/junction boundary rejection, exact-case preflight for fixed-path exporters, W3D/font consumed-file reparse scan, ordered `font_search_dirs` + output-overlap rejection, strict full-tree file/dir/layout checks, model material `lc_texture` PNG resolution, object-model manifest bindings, campaign map `is_campaign` check, strengthened trademark regex incl. `C&CGenerals`/separator variants, non-fatal post-commit backup cleanup, and expanded tamper/rollback/minimap parity tests.
+
 ---
 
 ## 2. Remaining Phase 1 Roadmap (Next Increments in Order)
 
-1. **`INC-P1-D` — Maps Exporter & Top-Level `export_godot.py` Orchestrator** (**NEXT**)
-   - `tools/asset_gen/export_godot/map_exporter.py` — export from `tools/asset_gen/maps/gen_maps.py` & `tools/asset_gen/godot_port/map_reader.py`: `maps/<id>.data` (9 maps), `preview.png`, baked 256×256 terrain-shaded `minimap.png`, `maps_manifest.data`.
-   - `tools/asset_gen/export_godot.py` — end-to-end deterministic exporter orchestrating all Phase 1 exporters (`w3d/glb`, `ani/textures/media`, `data_tables`, `map_exporter`) with strict post-export validation (all model/texture/atlas/weapon/upgrade/science/power/command/audio/string/map cross-refs, all 14 upgrades bound & have effects, all 9 grantable sciences bound & have handlers, forbidden-trademark scan, dual-run SHA-256 tree parity).
-2. **`INC-P1-E` — Rust `lc-data` Schemas & Phase 1 Exit Gate**
+1. **`INC-P1-E` ? Rust `lc-data` Schemas & Phase 1 Exit Gate** (**NEXT**)
    - Typed `serde` schemas + cross-reference validator in `crates/lc-data` loading every exported `.data` file from byte slices (and via Godot `FileAccess` in `lc-gdext`).
-   - Phase 1 exit gate per `PLAN.md` §11: Windows & Linux Godot `.pck` / headless test loading every `.data`, spawning sample GLBs with team-color shader / rotating turrets / 4 infantry clips, terrain + water + audio stream playback.
-3. **Phase 2+:** Core sim, pathing, combat, economy, AI, native UI, LAN/IP lockstep MP, native packaging (`PLAN.md` §11).
+   - Phase 1 exit gate per `PLAN.md` ?11: Windows & Linux Godot `.pck` / headless test loading every `.data`, spawning sample GLBs with team-color shader / rotating turrets / 4 infantry clips, terrain + water + audio stream playback.
+2. **Phase 2+:** Core sim, pathing, combat, economy, AI, native UI, LAN/IP lockstep MP, native packaging (`PLAN.md` ?11).
 
 ---
 
@@ -83,6 +88,7 @@
 - **Zero skipped tests** in `tools/asset_gen/tests/godot_port/` (`ci_phase0.py` fails if `"skipped"` appears in output). All tests must use `tempfile.TemporaryDirectory()` and never depend on pre-existing `build/`.
 - Always register every new `tools/asset_gen/tests/godot_port/test_*.py` module in `scripts/ci_phase0.py` `GODOT_PORT_TEST_MODULES` (`test_ci_and_e2e_scripts.py` enforces this).
 - **Lessons from `INC-P1-B` & `INC-P1-C`:**
+  - **`INC-P1-D` additions:** reject any `..` path segment before symlink/reparse checks (`link/../path` must not collapse a symlink component); preflight exact directory casing for exporters with hardcoded paths and reparse-scan consumed W3D/font input files; require ordered `font_search_dirs` and reject overlap with output roots; enforce strict tree file/dir layout and model material `lc_texture` PNG refs; keep post-commit backup cleanup best-effort (never report failure after outputs mutate); guard negative tests with canonical-bytes inequality because Python `True == 1`; test object-level trademark scans with JSON `\u00a0` escapes so raw ASCII scans cannot mask them.
   - Windows staged atomic writes must include `os.O_BINARY` (avoid CRLF translation), track every created temp file immediately after `os.open` *before* writing, rollback replaced finals on mid-replace failure when `created_dir=True`, and check `os.path.isjunction` + `stat.FILE_ATTRIBUTE_REPARSE_POINT` (since `Path.is_symlink()` returns `False` for NTFS junctions).
   - `Path("")` normalizes to `Path(".")` in `Path.__new__` — test empty `PathLike` via a custom `__fspath__` class, never by passing `Path("")` (which would write into CWD).
   - Wrap Decimal arithmetic (`parse_percent`, `parse_duration_ms_ceil_ticks`, `normalize`, tick scaling) in `decimal.localcontext()` with `prec=50` so ambient caller precision cannot break determinism.
@@ -112,8 +118,8 @@ py -3 scripts/ci_phase0.py
 ```
 Expected: `CI PHASE 0 PASSED (all self-contained checks green).` (63/63 Rust tests, 0 ignored; `godot_port` Python tests 0 skips; `review_guard.py` OK; live Godot 4.7.2 E2E pass).
 
-### Start `INC-P1-D`
-1. Inspect `tools/asset_gen/maps/gen_maps.py`, `tools/asset_gen/godot_port/map_reader.py`, `docs/godot-port/spec/maps_spec.json`, and existing `tools/asset_gen/export_godot/` modules (`glb_writer.py`, `ani_exporter.py`, `texture_exporter.py`, `media_exporter.py`, `data_tables.py`) so schemas, staging helpers, and orchestrator APIs align 1:1.
-2. Author and commit `docs/godot-port/spec/cards/INC-P1-D.md` (covering `map_exporter.py`, `tools/asset_gen/export_godot.py`, tests, and `scripts/ci_phase0.py` registration).
-3. Implement strictly within the spec card's allowed files (pure stdlib, pure LF, SPDX headers, staged atomic writes, reparse/junction guards, dual-run SHA-256 parity test), run `unittest` + `scripts/ci_phase0.py`.
-4. Run 2 fresh blind adversarial reviewers (Reviewer A + Reviewer B, max 3 rounds), fix valid findings, re-verify gates, commit code explicitly, append `INC-P1-D` row to `docs/godot-port/INCREMENTS.tsv` (pure LF, 14 columns; `cargo_tests_passed >= 63`, `oracle_assertions_passed >= 84305`), verify `test_spec_freeze.py`, and do **not** push to `origin` unless requested.
+### Start `INC-P1-E`
+1. Inspect `crates/lc-data`, `crates/lc-gdext`, `PLAN.md` ?8/?11/?14, and the exporter outputs (`tools/asset_gen/export_godot/` + `export_godot.py`) so Rust `serde` schemas, validators, and Godot `FileAccess` loaders align 1:1 with every `.data` file.
+2. Author and commit `docs/godot-port/spec/cards/INC-P1-E.md` (typed `lc-data` loaders for all 19 root `.data`/9 maps + cross-ref validator + Phase 1 exit gate headless Godot loading/spawn/terrain/water/audio checks).
+3. Implement strictly within the spec card's allowed files (pure Rust `lc-data`/`lc-gdext`/tests + CI as needed; no `std::fs` in game crates; strict typed error normalization; no Float/HashMap/time in sim crates).
+4. Run 2 fresh blind adversarial reviewers (Reviewer A + Reviewer B, max 3 rounds), fix valid findings, re-verify `py -3 scripts/ci_phase0.py`/Rust/Godot gates, commit code explicitly, append `INC-P1-E` row to `docs/godot-port/INCREMENTS.tsv` (pure LF, 14 columns), update this `HANDOFF.md`, and do **not** push to `origin` unless requested.
