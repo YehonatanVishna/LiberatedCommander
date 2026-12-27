@@ -117,4 +117,20 @@ Scope reviewed: 4 Phase 0 increment diff files (`INC-P0-A`..`INC-P0-D`), each re
 3. **`u128` vs `i128` clamp type slip in spec-card pseudocode caught immediately by machine gate:**
    - Card wrote `r.min(i128::from(i32::MAX))` where `r = isqrt_u128(...)` is `u128`; implementer copied it literally → `E0308` on machine gate (fix: `r.min(i32::MAX as u128)` in both code and card). Also `scripts/make_review_diff.py` and PowerShell quoting gotchas handled by using `git commit -F build/<msg>.txt` for multi-line commit messages with exact explicit staging lists.
 
+## Entry 6 — INC-C2 Round-1 review (differential & codec fuzz catches)
+
+1. **Grouped `IniBlock.fields` loses cross-key line interleaving → stale value on mixed-case duplicates (A-1/B-1, major):**
+   - `_field` iterated `blk.fields.items()` and overwrote `val` per matching key, returning `vals[-1]` of whichever distinct-case key appeared last in dict insertion order. For `TextureWidth=32`, `texturewidth=64`, `TextureWidth=16`, it returned `64` (stale!) instead of the last line's `16`.
+   - **Fix & rule:** since `IniBlock.fields` groups by exact key and drops cross-key line ordering, **ambiguous multi-case-spelling duplicates are rejected** (`MappedImageError`) in BOTH production and reference (never silently pick stale values). Repeated identical-case key still uses `vals[-1]` (line order preserved within a single exact-case key list). Documented in Rule 35 and `INC-C2.md`.
+2. **Toy reference INI scanner diverged from Phase 0 `ini_reader` (A-4/A-5):**
+   - Oracle generator had written its own quick `line.split(";", 1)[0]` line scanner to be "independent", which wrongly stripped `;` inside quotes (`Status = "A;B"`) and kept quotes on block names (`MappedImage "Icon Quad"`) — diverging from C++-verified `ini_reader` behavior.
+   - **Fix & rule (Rule 35):** independence belongs in the *validation/semantics* logic, NOT in writing a second inferior INI lexer! Oracle reference parsers must tokenize via the verified Phase 0 `ini_reader.parse_ini` and apply spec validation rules on parsed blocks. After switching reference to `ini_reader`, all original 4 positive `expected_data_utf8` remained byte-identical and all 17 original negatives still failed (verified programmatically before lock commit `9d3522adc`).
+3. **More numeric/canonical/parser hardening catches (B-2..B-6, A-3):**
+   - `\d` in `Coords` / `TextureWidth` accepted Arabic-Indic (`٣٢`) and fullwidth (`０`) digits → ASCII `[0-9]` everywhere (Rule 35).
+   - `int(dims[0])` on `available_textures` accepted `(32.9, 32.9)` as `(32, 32)` and coerced `bool` → strict `type(d) is int` check.
+   - `STEM_RE` allowed Windows reserved device names (`con.tga` → `textures/con.png` which Windows reserves even with extension) → block `con/prn/aux/nul/com1..9/lpt1..9` stems (Rule 31 parity).
+   - TGA RLE branch allocated `bytearray(total_px*4)` (~64 MB for `4000x4000`) *before* checking any RLE packet bytes exist — uncompressed path checked length first (`1 KB` peak), RLE didn't. **Fix:** O(1) lower bound `remaining >= ceil(total_px/128) * (1 + bytes_pp)` before allocation, verified by `tracemalloc` peak `< 1 MB` test plus valid long-run RLE counter-test (must not false-reject highly compressed valid RLE!).
+   - PNG `tRNS` transparency-key chunk silently ignored → `alpha=255` for transparent pixels. **Fix:** explicitly reject `tRNS` with `PngDecodeError` (unsupported feature must raise typed error — Rule 17 — never silently return wrong pixels; both production and reference model updated + locked negative case).
+   - `mapped_images_to_data_json` leaked raw `TypeError` on non-serializable entries → wraps `(TypeError, ValueError)` into `MappedImageError` (single declared error type contract).
+
 
