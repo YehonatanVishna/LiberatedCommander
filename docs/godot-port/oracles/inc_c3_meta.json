@@ -1,0 +1,164 @@
+{
+  "armor_default_raw_by_armor_id_index": [
+    65536,
+    65536,
+    65536,
+    65536,
+    49152,
+    65536,
+    65536,
+    65536,
+    55706,
+    65536
+  ],
+  "armor_dt_raws_by_armor_id_index": [
+    [
+      65536,
+      65536,
+      65536,
+      65536,
+      65536,
+      65536,
+      65536,
+      65536
+    ],
+    [
+      42598,
+      52429,
+      22938,
+      16384,
+      13107,
+      0,
+      16384,
+      0
+    ],
+    [
+      49152,
+      62259,
+      39322,
+      19661,
+      16384,
+      0,
+      19661,
+      0
+    ],
+    [
+      22938,
+      65536,
+      98304,
+      78643,
+      0,
+      85197,
+      65536,
+      131072
+    ],
+    [
+      26214,
+      52429,
+      52429,
+      45875,
+      0,
+      32768,
+      42598,
+      58982
+    ],
+    [
+      55706,
+      58982,
+      26214,
+      26214,
+      65536,
+      0,
+      22938,
+      0
+    ],
+    [
+      65536,
+      62259,
+      39322,
+      42598,
+      65536,
+      0,
+      32768,
+      0
+    ],
+    [
+      65536,
+      55706,
+      26214,
+      22938,
+      65536,
+      0,
+      16384,
+      0
+    ],
+    [
+      55706,
+      49152,
+      16384,
+      13107,
+      65536,
+      0,
+      9830,
+      0
+    ],
+    [
+      78643,
+      58982,
+      13107,
+      72090,
+      65536,
+      0,
+      19661,
+      0
+    ]
+  ],
+  "counts": {
+    "ARMOR": 10,
+    "CASE": 249,
+    "EXPECT": 1561,
+    "HIT": 1561,
+    "RULES": 1,
+    "SNAPSHOT": 547
+  },
+  "coverage": {
+    "both_cohesion_flags_hits_non_compounding": 315,
+    "corpse_hits_ignored": 791,
+    "death_events_once": 113,
+    "zero_damage_hits_no_state_change": 259
+  },
+  "fixed_q16_scale": 65536,
+  "increment": "INC-C3",
+  "rules_meta": {
+    "armor_coeff_override_rule": "HAZMAT replaces effective armor coefficient for POISON directly with hazmat_poison_armor_override before base_damage multiply",
+    "composite_target_kind_idx": 1,
+    "composite_target_kind_str": "vehicle",
+    "hazmat_armor_override_damage_type": "POISON",
+    "hazmat_damage_mult_damage_type": "FLAME",
+    "hazmat_target_kind_idx": 0,
+    "hazmat_target_kind_str": "infantry",
+    "type_bonus_damage_type_idx": 0,
+    "type_bonus_damage_type_str": "ARMOR_PIERCING"
+  },
+  "rules_raws": [
+    0,
+    32768,
+    52429,
+    81920,
+    65536,
+    72090,
+    78643,
+    85197,
+    78643,
+    88474
+  ],
+  "schema_version": 1,
+  "token_counts_including_tag": {
+    "ARMOR": 11,
+    "CASE": 5,
+    "EXPECT": 14,
+    "HIT": 12,
+    "RULES": 11,
+    "SNAPSHOT": 1
+  }
+}

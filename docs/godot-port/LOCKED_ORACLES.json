@@ -5,9 +5,12 @@
     "docs/godot-port/oracles/inc_c1_meta.json": "b85fc2e0456e2a70b711ba8e8f44703ae85e2bff59d89ae0beb72bf05547fe24",
     "docs/godot-port/oracles/inc_c1_vectors.txt": "271cac3673f9fcae008420ac4e4909fc8eeceeed14074d90c463ccda7b61f24f",
     "docs/godot-port/oracles/inc_c2_oracles.json": "56c681ad281529e6a90de586f66641d179f752e4203d7b5466ce1b3e80f7dc4a",
+    "docs/godot-port/oracles/inc_c3_damage_vectors.txt": "7a3d5b7248aed9a44bb57942ae7a92ed0c57b2255e1ceef67b748edc6734beea",
+    "docs/godot-port/oracles/inc_c3_meta.json": "934ae647e2a576cc4ba1876509d95c15d69999bf57a5caabda6d47d38d417331",
     "docs/godot-port/scenarios/MANIFEST.json": "abe91dce9975ae23bd923cdd7827689e93c2bebea68d941acb058cc908cc358d",
     "tools/asset_gen/godot_port/gen_c1_oracles.py": "8e76203ba1b384fe4700562536903d0ec1ca1e83085994df28695a7b302605a6",
-    "tools/asset_gen/godot_port/gen_c2_oracles.py": "d622b66c4fe551bf1832595a1848016e135b9bf56a9ac9a5e49e5eae014f5218"
+    "tools/asset_gen/godot_port/gen_c2_oracles.py": "d622b66c4fe551bf1832595a1848016e135b9bf56a9ac9a5e49e5eae014f5218",
+    "tools/asset_gen/godot_port/gen_c3_oracles.py": "848b6bf675d46ea8233652cf1aeb3299fc6b1c26c444ed2be1fafd801f57fd30"
   },
   "version": 1
 }
