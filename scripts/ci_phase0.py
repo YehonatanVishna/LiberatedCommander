@@ -29,6 +29,7 @@ GODOT_PORT_TEST_MODULES = [
     "tools.asset_gen.tests.godot_port.test_c1_oracle",
     "tools.asset_gen.tests.godot_port.test_c2_oracle",
     "tools.asset_gen.tests.godot_port.test_c3_oracle",
+    "tools.asset_gen.tests.godot_port.test_image_codecs_and_mapped_images",
 ]
 
 
