@@ -1,0 +1,444 @@
+{
+  "counts": {
+    "mi_negative": 17,
+    "mi_positive": 4,
+    "png_cases": 2,
+    "png_negative": 19,
+    "tga_cases": 11,
+    "tga_negative": 18
+  },
+  "increment": "INC-C2",
+  "mi_negative": [
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\nMappedImage Good\n  Texture = b.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:8 Bottom:8\nEnd\n",
+      "name": "duplicate_names",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:33 Bottom:16\nEnd\n",
+      "name": "right_exceeds_texture_width",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:33\nEnd\n",
+      "name": "bottom_exceeds_texture_height",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:16 Top:0 Right:16 Bottom:8\nEnd\n",
+      "name": "left_ge_right_zero_area",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:20 Top:0 Right:10 Bottom:8\nEnd\n",
+      "name": "inverted_right_lt_left",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:-1 Top:0 Right:16 Bottom:8\nEnd\n",
+      "name": "negative_left",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "missing_texture",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 0\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:0 Bottom:8\nEnd\n",
+      "name": "zero_texture_width",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = abc\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "non_int_texture_height",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16\nEnd\n",
+      "name": "coords_missing_bottom_key",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = 0,0,16,16\nEnd\n",
+      "name": "coords_comma_syntax_rejected",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": {
+        "other.png": [
+          32,
+          32
+        ]
+      },
+      "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "missing_from_available_textures",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": {
+        "a.png": [
+          64,
+          32
+        ]
+      },
+      "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "available_png_dims_mismatch_texturewidth",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = a.tga\n",
+      "name": "unclosed_block",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = my.atlas.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "non_canonical_stem_with_dot",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage B\n  Texture = my atlas.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "non_canonical_stem_space",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "ini_text": "MappedImage Good\n  Texture = a.tga\n  TextureWidth = 32\n  TextureHeight = 32\n  Coords = Left:0 Top:0 Right:16 Bottom:16\nEnd\n",
+      "name": "bad_texture_dir_traversal",
+      "texture_dir": "../evil/"
+    }
+  ],
+  "mi_positive": [
+    {
+      "available_textures": {
+        "icons_2.png": [
+          64,
+          64
+        ],
+        "titlescreen.png": [
+          1024,
+          512
+        ],
+        "ui_atlas_1.png": [
+          512,
+          512
+        ]
+      },
+      "expected_count": 4,
+      "expected_data_utf8": "[{\"bottom\":52,\"height\":32,\"left\":80,\"name\":\"BtnAlpha\",\"right\":144,\"status\":\"BUTTON\",\"texture\":\"textures/ui_atlas_1.png\",\"texture_height\":512,\"texture_source\":\"ui_atlas_1.tga\",\"texture_width\":512,\"top\":20,\"width\":64},{\"bottom\":52,\"height\":32,\"left\":10,\"name\":\"BtnBeta\",\"right\":74,\"status\":\"NONE\",\"texture\":\"textures/ui_atlas_1.png\",\"texture_height\":512,\"texture_source\":\"ui_atlas_1.tga\",\"texture_width\":512,\"top\":20,\"width\":64},{\"bottom\":1,\"height\":1,\"left\":63,\"name\":\"SmallIcon\",\"right\":64,\"status\":\"NONE\",\"texture\":\"textures/icons_2.png\",\"texture_height\":64,\"texture_source\":\"icons_2.tga\",\"texture_width\":64,\"top\":0,\"width\":1},{\"bottom\":512,\"height\":512,\"left\":0,\"name\":\"TitleScreen\",\"right\":1024,\"status\":\"NONE\",\"texture\":\"textures/titlescreen.png\",\"texture_height\":512,\"texture_source\":\"TitleScreen.tga\",\"texture_width\":1024,\"top\":0,\"width\":1024}]",
+      "ini_text": "; Sample Godot MappedImage test fixture (C2 oracle)\nMappedImage BtnBeta\n  Texture = ui_atlas_1.tga\n  TextureWidth = 512\n  TextureHeight = 512\n  Coords = Left:10 Top:20 Right:74 Bottom:52\n  Status = NONE\nEnd\n\nMappedImage BtnAlpha\n  Texture = \"ui_atlas_1.tga\"\n  TextureWidth = 512\n  TextureHeight = 512\n  Coords = Left:80 Top:20 Right:144 Bottom:52\n  Status = BUTTON\nEnd\n\nMappedImage TitleScreen\n  Texture = TitleScreen.tga\n  TextureWidth = 1024\n  TextureHeight = 512\n  Coords = Left:0 Top:0 Right:1024 Bottom:512\nEnd\n\nMappedImage SmallIcon\n  Texture = icons_2.tga\n  TextureWidth = 64\n  TextureHeight = 64\n  Coords = Left:63 Top:0 Right:64 Bottom:1\n  Status = NONE\nEnd\n",
+      "name": "full_valid_with_available",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": null,
+      "expected_count": 4,
+      "expected_data_utf8": "[{\"bottom\":52,\"height\":32,\"left\":80,\"name\":\"BtnAlpha\",\"right\":144,\"status\":\"BUTTON\",\"texture\":\"textures/ui_atlas_1.png\",\"texture_height\":512,\"texture_source\":\"ui_atlas_1.tga\",\"texture_width\":512,\"top\":20,\"width\":64},{\"bottom\":52,\"height\":32,\"left\":10,\"name\":\"BtnBeta\",\"right\":74,\"status\":\"NONE\",\"texture\":\"textures/ui_atlas_1.png\",\"texture_height\":512,\"texture_source\":\"ui_atlas_1.tga\",\"texture_width\":512,\"top\":20,\"width\":64},{\"bottom\":1,\"height\":1,\"left\":63,\"name\":\"SmallIcon\",\"right\":64,\"status\":\"NONE\",\"texture\":\"textures/icons_2.png\",\"texture_height\":64,\"texture_source\":\"icons_2.tga\",\"texture_width\":64,\"top\":0,\"width\":1},{\"bottom\":512,\"height\":512,\"left\":0,\"name\":\"TitleScreen\",\"right\":1024,\"status\":\"NONE\",\"texture\":\"textures/titlescreen.png\",\"texture_height\":512,\"texture_source\":\"TitleScreen.tga\",\"texture_width\":1024,\"top\":0,\"width\":1024}]",
+      "ini_text": "; Sample Godot MappedImage test fixture (C2 oracle)\nMappedImage BtnBeta\n  Texture = ui_atlas_1.tga\n  TextureWidth = 512\n  TextureHeight = 512\n  Coords = Left:10 Top:20 Right:74 Bottom:52\n  Status = NONE\nEnd\n\nMappedImage BtnAlpha\n  Texture = \"ui_atlas_1.tga\"\n  TextureWidth = 512\n  TextureHeight = 512\n  Coords = Left:80 Top:20 Right:144 Bottom:52\n  Status = BUTTON\nEnd\n\nMappedImage TitleScreen\n  Texture = TitleScreen.tga\n  TextureWidth = 1024\n  TextureHeight = 512\n  Coords = Left:0 Top:0 Right:1024 Bottom:512\nEnd\n\nMappedImage SmallIcon\n  Texture = icons_2.tga\n  TextureWidth = 64\n  TextureHeight = 64\n  Coords = Left:63 Top:0 Right:64 Bottom:1\n  Status = NONE\nEnd\n",
+      "name": "no_available_textures_default_dir",
+      "texture_dir": "textures/"
+    },
+    {
+      "available_textures": {
+        "icons_2.png": [
+          64,
+          64
+        ],
+        "titlescreen.png": [
+          1024,
+          512
+        ],
+        "ui_atlas_1.png": [
+          512,
+          512
+        ]
+      },
+      "expected_count": 4,
+      "expected_data_utf8": "[{\"bottom\":52,\"height\":32,\"left\":80,\"name\":\"BtnAlpha\",\"right\":144,\"status\":\"BUTTON\",\"texture\":\"ui/icons/ui_atlas_1.png\",\"texture_height\":512,\"texture_source\":\"ui_atlas_1.tga\",\"texture_width\":512,\"top\":20,\"width\":64},{\"bottom\":52,\"height\":32,\"left\":10,\"name\":\"BtnBeta\",\"right\":74,\"status\":\"NONE\",\"texture\":\"ui/icons/ui_atlas_1.png\",\"texture_height\":512,\"texture_source\":\"ui_atlas_1.tga\",\"texture_width\":512,\"top\":20,\"width\":64},{\"bottom\":1,\"height\":1,\"left\":63,\"name\":\"SmallIcon\",\"right\":64,\"status\":\"NONE\",\"texture\":\"ui/icons/icons_2.png\",\"texture_height\":64,\"texture_source\":\"icons_2.tga\",\"texture_width\":64,\"top\":0,\"width\":1},{\"bottom\":512,\"height\":512,\"left\":0,\"name\":\"TitleScreen\",\"right\":1024,\"status\":\"NONE\",\"texture\":\"ui/icons/titlescreen.png\",\"texture_height\":512,\"texture_source\":\"TitleScreen.tga\",\"texture_width\":1024,\"top\":0,\"width\":1024}]",
+      "ini_text": "; Sample Godot MappedImage test fixture (C2 oracle)\nMappedImage BtnBeta\n  Texture = ui_atlas_1.tga\n  TextureWidth = 512\n  TextureHeight = 512\n  Coords = Left:10 Top:20 Right:74 Bottom:52\n  Status = NONE\nEnd\n\nMappedImage BtnAlpha\n  Texture = \"ui_atlas_1.tga\"\n  TextureWidth = 512\n  TextureHeight = 512\n  Coords = Left:80 Top:20 Right:144 Bottom:52\n  Status = BUTTON\nEnd\n\nMappedImage TitleScreen\n  Texture = TitleScreen.tga\n  TextureWidth = 1024\n  TextureHeight = 512\n  Coords = Left:0 Top:0 Right:1024 Bottom:512\nEnd\n\nMappedImage SmallIcon\n  Texture = icons_2.tga\n  TextureWidth = 64\n  TextureHeight = 64\n  Coords = Left:63 Top:0 Right:64 Bottom:1\n  Status = NONE\nEnd\n",
+      "name": "custom_texture_dir",
+      "texture_dir": "ui/icons/"
+    },
+    {
+      "available_textures": null,
+      "expected_count": 1,
+      "expected_data_utf8": "[{\"bottom\":16,\"height\":16,\"left\":0,\"name\":\"Solo\",\"right\":16,\"status\":\"NONE\",\"texture\":\"ui_atlas.png\",\"texture_height\":16,\"texture_source\":\"SubDir/UI_Atlas.TGA\",\"texture_width\":16,\"top\":0,\"width\":16}]",
+      "ini_text": "MappedImage Solo\n  Texture = SubDir/UI_Atlas.TGA\n  TextureWidth = 16\n  TextureHeight = 16\n  Coords = left:0 top:0 right:16 bottom:16\nEnd\n",
+      "name": "empty_texture_dir_prefix_case_insensitive_coords",
+      "texture_dir": ""
+    }
+  ],
+  "png_cases": [
+    {
+      "expected_rgba_hex": "00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc01264b7095badf04294e7ea3c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688dbde2072c51769bc0e50a2f54799ec3e80d32577ca1c6eb10355a7fa4c9ee13385d82a7ccfc21466b90b5daff24496e93b8dd02274c7196bbe0052a4f7499bee3082d52779cc1e60b",
+      "height": 5,
+      "name": "png_filters_0_to_4_rgba_split_idat",
+      "png_hex": "89504e470d0a1a0a0000000d49484452000000090000000508060000009753c66b0000002949444154789c636050f5ca9fb2f31eb3866fd1f43d0fd9b4034a67ed7fc2a9175c31f7d0731ec3b0ea05475ff17b9b81ed0000002a4944415433daa774ae9b420030d9130198eb262edef6ea551608e0a458402a2f4f011197a1d4140c0a00916d534339a472040000000049454e44ae426082",
+      "width": 9
+    },
+    {
+      "expected_rgba_hex": "00254aff6f94b9ffde0328ff4d7297ffbce106ff2b5075ff9abfe4ff092e53ff789dc2fff2173cff6186abffd0f51aff3f6489ffaed3f8ff1d4267ff8cb1d6fffb2045ff6a8fb4ffe4092eff53789dffc2e70cff31567bffa0c5eaff0f3459ff7ea3c8ffed1237ff5c81a6ffd6fb20ff456a8fffb4d9feff23486dff92b7dcff01264bff7095baffdf0429ff4e7398ffc8ed12ff375c81ffa6cbf0ff153a5fff84a9cefff3183dff6287acffd1f61bff40658aff",
+      "height": 5,
+      "name": "png_filters_0_to_4_rgb_split_idat",
+      "png_hex": "89504e470d0a1a0a0000000d49484452000000090000000508020000001831513c0000002249444154789c636050f5ca9fb2f31eb3866fd1f43d0fd9b4034a67ed7fc2a9175c31f710e327322ad0390000002349444154719b7c1c80e9136ec09cf29d73e3464343c38d1b6194218c62c1549e0fa3008e9a5575702c20be0000000049454e44ae426082",
+      "width": 9
+    }
+  ],
+  "png_negative": [
+    {
+      "name": "bad_signature",
+      "png_hex": "89504e580d0a1a0a0000000d4948445200000004000000040806000000a9f19e7e0000004f49444154789c014400bbff004191cdfa60982eef7f9f8fe49ea6f0d90052c6d0e771cd31dc90d492d1afdbf3c60063fbd3d4820234c9a10995bec010f6b3007430d6c1933737b6b23e98abd145f9a05e77274164c222170000000049454e44ae426082"
+    },
+    {
+      "name": "empty",
+      "png_hex": ""
+    },
+    {
+      "name": "truncated_header_20",
+      "png_hex": "89504e470d0a1a0a0000000d4948445200000004"
+    },
+    {
+      "name": "truncated_idat_payload",
+      "png_hex": "89504e470d0a1a0a0000000d4948445200000004000000040806000000a9f19e7e0000004f49444154789c"
+    },
+    {
+      "name": "ihdr_crc_mismatch",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000400000004080600000056f19e7e0000004f49444154789c014400bbff004191cdfa60982eef7f9f8fe49ea6f0d90052c6d0e771cd31dc90d492d1afdbf3c60063fbd3d4820234c9a10995bec010f6b3007430d6c1933737b6b23e98abd145f9a05e77274164c222170000000049454e44ae426082"
+    },
+    {
+      "name": "idat_crc_mismatch",
+      "png_hex": "89504e470d0a1a0a0000000d4948445200000004000000040806000000a9f19e7e0000004f49444154789c014400bbff004191cdfa60982eef7f9f8fe49ea6f0d90052c6d0e771cd31dc90d492d1afdbf3c60063fbd3d4820234c9a10995bec010f6b3007430d6c1933737b6b23e98abd145f9a05e77274165c222170000000049454e44ae426082"
+    },
+    {
+      "name": "bit_depth_16_rejected",
+      "png_hex": "89504e470d0a1a0a0000000d49484452000000020000000210060000002226d1670000001a49444154789c63e095d5fca7a3d2f599412e48e7b56d64ef0300332806a92000cfd90000000049454e44ae426082"
+    },
+    {
+      "name": "indexed_color_type_3_rejected",
+      "png_hex": "89504e470d0a1a0a0000000d49484452000000020000000208030000004568fd160000001649444154789c63e095d5fca7a3c2d0f5592e48e735001b1a04a60f1495e90000000049454e44ae426082"
+    },
+    {
+      "name": "grayscale_color_type_0_rejected",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080000000057dd52f80000001649444154789c63e095d5fca7a3c2d0f5592e48e735001b1a04a60f1495e90000000049454e44ae426082"
+    },
+    {
+      "name": "interlace_1_rejected",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080600000105b13db20000001a49444154789c63e095d5fca7a3d2f599412e48e7b56d64ef0300332806a92000cfd90000000049454e44ae426082"
+    },
+    {
+      "name": "width_zero_rejected",
+      "png_hex": "89504e470d0a1a0a0000000d49484452000000000000000208060000007643dd190000000b49444154789c63604007000012000177f1fa000000000049454e44ae426082"
+    },
+    {
+      "name": "corrupt_zlib_stream",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000000649444154ffffffffffffc0ed55630000000049454e44ae426082"
+    },
+    {
+      "name": "short_decompressed_scanlines",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000000b49444154789c6360800100000a00017f80745e0000000049454e44ae426082"
+    },
+    {
+      "name": "long_decompressed_scanlines_bomb_guard",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000007849444154789cedc13101000000c2a0f54f6d0d0fa000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000080570386af0001c4ae10aa0000000049454e44ae426082"
+    },
+    {
+      "name": "missing_iend",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000001a49444154789c63e095d5fca7a3d2f599412e48e7b56d64ef0300332806a92000cfd9"
+    },
+    {
+      "name": "unknown_critical_chunk",
+      "png_hex": "89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000001041424344756e6b6e6f776e2d637269746963616c261975120000001a49444154789c63e095d5fca7a3d2f599412e48e7b56d64ef0300332806a92000cfd90000000049454e44ae426082"
+    },
+    {
+      "name": "first_chunk_not_ihdr",
+      "png_hex": "89504e470d0a1a0a000000027445587468697569e6df0000000d494844520000000200000002080600000072b60d240000000b49444154789c6360200400002200015eb821db0000000049454e44ae426082"
+    },
+    {
+      "name": "ihdr_length_not_13",
+      "png_hex": "89504e470d0a1a0a0000000a49484452000000020000000208067fcc31a00000000049454e44ae426082"
+    },
+    {
+      "name": "invalid_filter_type_5",
+      "png_hex": "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6365646266010000320010bf0eed0d0000000049454e44ae426082"
+    }
+  ],
+  "schema_version": 1,
+  "tga_cases": [
+    {
+      "expected_png_sha256": "5542e1ae9034b970faff49ada91ac490f5bb721eda2861d1720598307a343102",
+      "expected_rgba_hex": "0d1d29ff2c248aff4b2bebff6a324cff8939adff1e522cff3d598dff5c60eeff7b674fff9a6eb0ff2f872fff4e8e90ff6d95f1ff8c9c52ffaba3b3ff40bc32ff5fc393ff7ecaf4ff9dd155ffbcd8b6ff",
+      "height": 4,
+      "name": "t24_bottom_left",
+      "tga_hex": "00000200000000000000000005000400180032bc4093c35ff4ca7e55d19db6d8bc2f872f908e4ef1956d529c8cb3a3ab2c521e8d593dee605c4f677bb06e9a291d0d8a242ceb2b4b4c326aad3989",
+      "width": 5
+    },
+    {
+      "expected_png_sha256": "72881deb5375709626eff092577b9d1db30ddef15748d92376511dda33352d2c",
+      "expected_rgba_hex": "1a3a52ff3941b3ff584814ff774f75ff9656d6ff2b6f55ff4a76b6ff697d17ff888478ffa78bd9ff3ca458ff5babb9ff7ab21aff99b97bffb8c0dcff4dd95bff6ce0bcff8be71dffaaee7effc9f5dfff",
+      "height": 4,
+      "name": "t24_top_left_with_id",
+      "tga_hex": "0500020000000000000000000500040018204944544147523a1ab34139144858754f77d65696556f2bb6764a177d69788488d98ba758a43cb9ab5b1ab27a7bb999dcc0b85bd94dbce06c1de78b7eeeaadff5c9",
+      "width": 5
+    },
+    {
+      "expected_png_sha256": "e8181a69dce9f7419c58dc3e88c09afc1b8ceb9218e9ac206f870a3f2f61063c",
+      "expected_rgba_hex": "27577bfc465edcf165653de6846c9edba373ffd0388c7ee95793dfde769a40d395a1a1c8b4a802bd49c181d668c8e2cb87cf43c0a6d6a4b5c5dd05aa5af684c379fde5b8980446adb70ba7a2d6120897",
+      "height": 4,
+      "name": "t32_bottom_left",
+      "tga_hex": "00000200000000000000000005000400200884f65ac3e5fd79b8460498ada70bb7a20812d69781c149d6e2c868cb43cf87c0a4d6a6b505ddc5aa7e8c38e9df9357de409a76d3a1a195c802a8b4bd7b5727fcdc5e46f13d6565e69e6c84dbff73a3d0",
+      "width": 5
+    },
+    {
+      "expected_png_sha256": "4c8a6c1a7dd9d9baa6f91687cde1b1d624e5a1eccc12b6fbeb283e737f6b7955",
+      "expected_rgba_hex": "3474a4fb537b05f0728266e59189c7dab09028cfcf9789c445a9a7e864b008dd83b769d2a2becac7c1c52bbce0cc8cb156deaad575e50bca94ec6cbfb3f3cdb4d2fa2ea9f1018f9e",
+      "height": 3,
+      "name": "t32_top_left",
+      "tga_hex": "000002000000000000000000060003002028a47434fb057b53f0668272e5c78991da2890b0cf8997cfc4a7a945e808b064dd69b783d2cabea2c72bc5c1bc8ccce0b1aade56d50be575ca6cec94bfcdf3b3b42efad2a98f01f19e",
+      "width": 6
+    },
+    {
+      "expected_png_sha256": "7f42ef90f056f6de5f6900af707a98c3a060898b2611328a4d18059b71040c8d",
+      "expected_rgba_hex": "4191cdfa60982eef7f9f8fe49ea6f0d9bdad51ce52c6d0e771cd31dc90d492d1afdbf3c6cee254bb63fbd3d4820234c9a10995bec010f6b3df1757a87430d6c1933737b6b23e98abd145f9a0f04c5a95",
+      "height": 4,
+      "name": "t32_top_right",
+      "tga_hex": "020002000000000000000000050004002038585951adbdcef0a69ed98f9f7fe42e9860efcd9141fa54e2cebbf3dbafc692d490d131cd71dcd0c652e75717dfa8f610c0b39509a1be340282c9d3fb63d45a4cf095f945d1a0983eb2ab373793b6d63074c1",
+      "width": 5
+    },
+    {
+      "expected_png_sha256": "b3586c650f20a02713f61765c0b921b8fd354eaf9cc3cb253a8cc46bf2560a28",
+      "expected_rgba_hex": "4eaef6f96db557ee8cbcb8e3abc319d85fe3f9e67eea5adb9df1bbd0bcf81cc57018fcd38f1f5dc8ae26bebdcd2d1fb2814dffc0a05460b5bf5bc1aade62229f928202adb18963a2d090c497ef97258c",
+      "height": 5,
+      "name": "t32_bottom_right",
+      "tga_hex": "0000020000000000000000000400050020182597ef8cc490d0976389b1a2028292ad2262de9fc15bbfaa6054a0b5ff4d81c01f2dcdb2be26aebd5d1f8fc8fc1870d31cf8bcc5bbf19dd05aea7edbf9e35fe619c3abd8b8bc8ce357b56deef6ae4ef9",
+      "width": 4
+    },
+    {
+      "expected_png_sha256": "d384f2e4784e41ddd6ae34f301ece58420b7174d71ad57f5f8ff7ca6d8edf3d4",
+      "expected_rgba_hex": "5bcb1ff85bcb1ff85bcb1ff85bcb1ff85bcb1ff85bcb1ff85bcb1ff85bcb1ff85bcb1ff8720a88959111e98ab0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fb0184a7fe81ca6b9072307ae262a68a34531c99864382a8d833f8b82a246ec77c14d4d6ce054ae61ff5b0f561e62704b3d69d1405c7032357b77932a9a7ef41fb98555147d3525d29c3c86c7bb43e7bcda4a48b1f951a9a618580a9b375f6b905666cc85756d2d7a94748e6fb37bef64d2825059f189b14e109012432f9773384e9ed42d6da535228cac9617abb3f70ccaba58018e6a28bfad7189b4cc78eaa9eb7f4b9e0a86ac93298d0d8848946e7d679bcf7286a23067a5a9915cc4b0f251e3b7534602beb43b21c5153040cc76255fd3d71a7eda380f9de19904bce8faf9dbef5bee9f9f2bacbea68ca1ddaded96fcb44e8b1bbbaf803ac2107559c9716a78d0d25f97d73354b6de9449d5e5f53ef4ec563313f3b72832fa181d510179127008da078f0f3bfcae169cf1cd1dfde6ec245edbb0d42e99cfdb8f8eeee2f0830de951782cf0b26d4bf713626afe74578905d54ca80c3641c7139736e61af82b052159202428ba15432f1b0a62367cff813dddf4a0443ee9bf4b9fdede5200d3fd5961c8",
+      "height": 6,
+      "name": "rle32_top_left_mixed",
+      "tga_hex": "00000a000000000000000000140006002028001fcb5bf8811fcb5bf8821fcb5bf8821fcb5bf801880a7295e911918a854a18b07f864a18b07f07a61ce8b9072307ae682a26a3c93145982a38648d8b3f8382ec46a2774d4dc16c08ae54e0610f5bff5670621e4bd1693d4032705c3593777b2af47e9a1f5585b91425357dd209863c9cc7e743bbbc484adab1a951f9a60a58189b6b5f3790cc6656852d6d757a8e74946fef7bb3640a5082d259b189f14e1290104373972f38d49e4e2d35a56d2296ac8c17f7b3ab0c58baca01286a8ebf8971adb40bea78cca94b7feb9eac860a930d8d29886e94487dcf9b677230a2866791a9a55cf2b0c45153b7e346b4be023b15c521300c76cc4025d7d35f1a38da7e0f99e19d04fae8bcf95befdbee2b9f9fac8ca6bea1edaddd964eb4fc8bafbb1b8010c23a7571c9596a0dd2d0785f33d7975494deb649f5e5d53e56ecf433b7f3132818fa321d79015112da0870073b0f8ffc9c16aef1fd1dcde65e24ecdb2ed4b0990e8fdbcf8ef0e2ee8351e90d78b2f02c6d13f74b6274fe6a57d505894c360ca8419713c736f81ae62b59210520ba2824151b2f430a7c3662ffdd3d81f4033e44a0e99f4bbfde0052ded36159fdc8",
+      "width": 20
+    },
+    {
+      "expected_png_sha256": "ac2d46ad94a7d3ce40a7f4af9b1481abbdcbe5b9bddc6b4fa47c37e5083d6712",
+      "expected_rgba_hex": "68e848ff68e848ff68e848ff68e848ff68e848ff68e848ff68e848ff68e848ff68e848ff7f27b1ff9e2e12ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ffbd3573ff524ef2ff715553ff905cb4ffaf6315ffce6a76ffed71d7ff0c7838ff2b7f99ff4a86faff698d5bff8a524effa959afffc86010ffe76771ff066ed2ff257533ff447c94ff6383f5ff828a56ffa191b7ffc09818ffdf9f79fffea6daff1dad3bff3cb49cff5bbbfdff7ac25eff9b8751ffba8eb2ffd99513fff89c74ff17a3d5ff36aa36ff55b197ff74b8f8ff93bf59ffb2c6baffd1cd1bfff0d47cff0fdbddff2ee23eff4de99fff6cf000ff8bf761ffacbc54ffcbc3b5ffeaca16ff09d177ff28d8d8ff47df39ff66e69aff85edfbffa4f45cffc3fbbdffe2021eff01097fff2010e0ff3f1741ff5e1ea2ff7d2503ff9c2c64ff",
+      "height": 5,
+      "name": "rle24_bottom_left_mixed",
+      "tga_hex": "05000a000000000000000000110005001800524c4549440054bcac01b5c3cb16caea0277d109d8d82839df47039ae666fbed855cf4a4bdfbc3041e02e27f0901e0102041173fa21e5e0503257d642c9c51879bb28eba1395d9749cf806d5a31736aa3697b155f8b87459bf93bac6b21bcdd1077cd4f0dddb0f3ee22e9fe94d00f06c61f78b4e528aaf59a9081060c87167e7d26e06337525947c44f58363568a82b791a11898c005799fdfdaa6fe3bad1d9cb43cfdbb5b5ec27a867335bd09f24e52535571b45c901563af766aced771ed38780c997f2bfa864a5b8d698848e86801b1277f122e9e857335bd",
+      "width": 17
+    },
+    {
+      "expected_png_sha256": "397e92a4a5433e2b51514167e4c3a2005c702a1515463ccb06a19f9908aa2b9b",
+      "expected_rgba_hex": "750571f6",
+      "height": 1,
+      "name": "t32_1x1",
+      "tga_hex": "000002000000000000000000010001002008710575f6",
+      "width": 1
+    },
+    {
+      "expected_png_sha256": "6384b2e1a22d528cc118bae69329b3657ee4e66e2cb1ca3d90c72cc4aca0ad9e",
+      "expected_rgba_hex": "82229af582229af582229af582229af582229af582229af582229af582229af582229af51bffb54a2c34b8373d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb243d69bb241a1ae22d2b4fe51a3c84e8074db9ebf45eeeeee16f23f1ce8058f4bb918df7a8a2c2fa95b3f7fd82c42c006fd561035ce6960649f7cb093608000c2319350f102a6a12fd3b9f15ea4cd418d75d091bc46e3e1eb17f73219e90a8248ba1dd2778b2122a65c3472d52d47c303fe5b1332cf6e63619071b390618503cf329853fe03aba42cd4bef45ba5c2448a76d594b947e8e4e818fc3516ea0f8545bb12d5748c2625a35d3975d22e4cc600ff50163fc063666e9176b69d628a06cc339d56fb04a0a729d5b3f758a6c7478777da97b648ede7e519f13813eb048842bc17d8718d2b28a05e3e78df2f41c90df055193cc168696b927bb99a638f09c9349259f805a5aa26d6b8fa55a7cc4a8478df9ab349e2eae21af63b10ec098b4fbd1cdb7e8e202bad5f337bdc2046cc0af15a1c39c26d6c689370bc9764840cc635975cf506aaad23d7bdfd52a8c14d8179d49db04ae7edef1bfb3e1ded0e8e4cbe11de7b8f252eaa50387ed9214bcf07f25f1f36c3626f659475bf9465890fc3369c5ff207afa020d8b2f05fa9c6408e7ad990bd4bece0ec1cf0311aee038149bf16d178802a21a7513d71d62240c204f3541233c4676262957ab291668e02c0379152ff08a4a32dd9b7f35caacb438b7bde93ba4ce1e3e91df53417ef088446b01bd475812f24a4523274d32345c501f4591530c56c656f967fb59e678305cd389655fc09a9a62adabcf659abc046887cd396b74de6e6e61efa3714e00d8743b110d772822427a1533777d0244ac80ef55e183dc661686c9774b89b688808ca399b58f90aaea927dbb1f956acc549857dd899b44eebe9e31fff3a11e1028a40b215da7f83292aae543c7add254fcb0bf6531b3ac7666b699879bb98698d0bc73a905bf60ba3ac24dcb6fc53adca4c827edd9cb14fe0ece010f43d1ee2078d4db31add7c842e2dab55317dda2644ce08f7581e37c86b6e66997ebe956a820ec43b955ef30ca8af21ddbbff50aecf4f8f7fd29fbe40e5efed11f9301be30c804ab41fd079852320a8563670d72749c105f85d1134c96061639a73b1926b8701c13c9a51f00dada22edeb0f25dafc4428c70d792bb41eae2ea12fe3318e4018347b514d376862823a5573b73d4284ec402f9521431ca6564609b78b49f6c8c04ce3d9f54fd0ea2a52bdfb5f55aa0c9458971dc95b842efe5e713f33615e5068644b619d673872d26a2583076d12943c70ffa57173ecb6a676d9c7db79c6d8107cb3e9457fa0fa7a828d0baf857a1ce488672d198b543e4e8e414f83912e60b8941b71ed970882229af593579de2a48ca0cfb5c1a3bcc6f6a6a9d72ba996e860ac83f995af700acab25d1bffb54a2c34b8373d69bb244e9ebe115fd3c1fe7008c4eb813dc7d89272cac5a3a7cdb2b4dcd09fc511d38cd646d679e77bd966f8b0dc5309e5df401a1ae22d2b4fe51a3c84e8074db9ebf45eeeeee16f23f1ce8058f4bb918df7a8a2c2fa95b3f7fd82c42c006fd561035ce6960649f7cb093608000c2319350f102a6a12fd3b9f15ea4cd418d75d091bc4",
+      "height": 300,
+      "name": "rle32_1x300_long_runs",
+      "tga_hex": "00000a00000000000000000001002c012008001b095dc40118d44cd7159f3bea02126a2afd0f3519100c0008230309cbf7360696e6490361d55c002cc46f04fdf7b382fac2a295f78d91a8f45880bbf1236fce05eeee5ee1ebb94df4e8843c07e54f2b1ae21a1a2ddfe5094006dcb0f853d97be766d646d679d311c58cd0dcb49fcda7a3b2ca7292c507c73d81d8c40870ebc1d35ffebe9e4e11bb693d24b8342c37b5ff1b4ab2ca0a5d08af95f970ac60e883a92bd796a6f6c6a9a3c1b5bca08ca4cf9d5793e29a2282f597ed71080994b8601b91834f2e8e4e3e418b192d5488e41c6785af0b7a827afa8d7f45e9a07c10d8b379dbc7c60a76a6b6d97371a5ec703c94ff6d0783126ad27225679d61386468504b61333f5e5efe2e715bc91d8458940c970b555ffbaa522aeabd4ff5d9d04cc0c8e3498bb7f64656a6094321951c40ec842f3db773423a826255374d51683418407b0c31e32f8e2eae1ea12b790db42844fcc7250febda22dadaed1fa5c9001c70b813193ba7261606963913d1854c109c745f0d6763720d0a32528507fd419804c830ab01931fbefe5e0ed1fb29fde4f8f4ecf7f5bfdb0af28aca1def55b930ec20a843e9eb9756e6b68669e381757c0ee04c648fdd1753a2dae242b5d7ad31c8d47820dbd1430feece0efe01cbd9ed14c8a4dc27c56fcb3ac23aba4dbf05a960bcd09873b99b8786b66676990fb33165acb0fc54bfadc743d2aa9232e5a75d21f8a428100ba1f3ff1e9ebeee319b89dd449854cc57951fbb6a92eaaa7d8fb599908c8088a3894b77b6861666c91083e155dc80ac44ef7d7733027a422215770d112874d8003b71a3ef4e6e6ede616b39cd746804bc8765cfab9a629a9aad5f6589c05c3078d359fb67e656c656f95391450c11505c341f4d2723324af2124547bd01584488f06b4153df7e3e1ece913be9bda438b4acb7357f9bca324a8add2f1579f02ce0680329ab5716267646292341353c200c244f1dd71362121aa20275176df1881438e09b1103cfae0ecebec10b99add408649ce7052f8bfa02fa7a0dffc56920fc905833f95b4746f6263659f3f1256cf0bc147fed870392ea52f2a5e71de1b8e4e8d0cb13e1b3bfdede7eaef1db499d04d8148c17d5df7b2ad2aa6a3dcf755950cc404863c90b3776c6d62689c3a1159cc06c04afbd37f3c2ba02e2d5b7cdd1e8b498c0fbb163af0eae2e9e21abf98d34a8c47c4714a58f6b5aa25a5a6d9f2549809cf0389399bb27a6968616b9935105cc901cf4df8de7e3f28ab2d205877dc1188448b02b81139f3e7ede8e517ba97d6478746c77753f5b8a720a4a9d6fd539b06ca028c3696b17d615663606e96301f5fc60cce40f5d97d3225a62c235572db14854f8a05b51c38f6e4e8e7e814b596d9448245ca745ef4bba42ba3acd3f8529e03c5018f3391b070636e6f61933b1e52c307cd43f2d47c3522a12b26527dda1781624a8908b21737f9e1e3e6eb11b095dc418d44cd7159f3bea126a2afd0f3519100c00082309cbf7360696e6490361d55c002cc46ffdf7b382fac2a295f78d91a8f45880bbf1236fceeeee5ee1ebb94df4e8843c07e54f2b1ae21a1a2d8cbb693d2401b8342c37b5ff1b4a889a2282f5",
+      "width": 1
+    },
+    {
+      "expected_png_sha256": "cdf6e4420163cd43ff3a82024a6e5cc53afe9e548a334f251b217fce4a8d5fec",
+      "expected_rgba_hex": "0a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec80a141ec8",
+      "height": 1,
+      "name": "rle32_explicit_run128",
+      "tga_hex": "00000a000000000000000000800001002028ff1e140ac8",
+      "width": 128
+    }
+  ],
+  "tga_negative": [
+    {
+      "name": "empty",
+      "tga_hex": ""
+    },
+    {
+      "name": "short_header_17",
+      "tga_hex": "0000020000000000000000000200020020"
+    },
+    {
+      "name": "cmap_type_1",
+      "tga_hex": "000102000000000000000000010001001800000000"
+    },
+    {
+      "name": "img_type_1_indexed",
+      "tga_hex": "00010100000000000000000001000100080000000000"
+    },
+    {
+      "name": "img_type_3_gray",
+      "tga_hex": "000003000000000000000000010001000800000000"
+    },
+    {
+      "name": "bpp_16",
+      "tga_hex": "00000200000000000000000001000100100000000000"
+    },
+    {
+      "name": "width_zero",
+      "tga_hex": "00000200000000000000000000000100180000000000"
+    },
+    {
+      "name": "height_zero",
+      "tga_hex": "00000200000000000000000001000000180000000000"
+    },
+    {
+      "name": "width_over_cap",
+      "tga_hex": "000002000000000000000000204e0100180000000000"
+    },
+    {
+      "name": "id_len_past_eof",
+      "tga_hex": "c8000200000000000000000001000100180000000000"
+    },
+    {
+      "name": "uncompressed_truncated_1",
+      "tga_hex": "000002000000000000000000020002002028710575f6d20c94eb743a86e3d541a5"
+    },
+    {
+      "name": "uncompressed_half_data",
+      "tga_hex": "000002000000000000000000020002002028710575f6d2"
+    },
+    {
+      "name": "interleave_bits_0x40",
+      "tga_hex": "000002000000000000000000020002002068710575f6d20c94eb743a86e3d541a5d8"
+    },
+    {
+      "name": "rle_missing_first_header",
+      "tga_hex": "00000a000000000000000000020002002028"
+    },
+    {
+      "name": "rle_incomplete_after_first_pixel",
+      "tga_hex": "00000a0000000000000000000200020020288001020304"
+    },
+    {
+      "name": "rle_run_count_128_overrun",
+      "tga_hex": "00000a000000000000000000020002002028ff01020304"
+    },
+    {
+      "name": "rle_raw_packet_truncated",
+      "tga_hex": "00000a000000000000000000020002002028030102030405"
+    },
+    {
+      "name": "rle_truncated_second_packet_color",
+      "tga_hex": "00000a0000000000000000000400010020280101020304810909"
+    }
+  ]
+}

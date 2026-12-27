@@ -1,11 +1,13 @@
 {
   "description": "SHA-256 manifest of protected oracle files that implementer and fixer subagents may never edit (PLAN.md \u00a713.6). Only orchestrator spec-oracle commits update this file. SIM_INVARIANTS.tsv is intentionally NOT hash-locked because implementers update it when adding sim fields; CODEOWNERS protects it on main PRs.",
   "files": {
-    "crates/lc-math/src/trig_table.rs": "49094cd2da9df551838de16e12d3809387b22cd64bbe78e74aa9b6e3165fd6ed",
+    "crates/lc-math/src/trig_table.rs": "b6efdc47084ca3ac4fde739de061f4bd5c0d58a71e5b60692fd774b825ed59d5",
     "docs/godot-port/oracles/inc_c1_meta.json": "b85fc2e0456e2a70b711ba8e8f44703ae85e2bff59d89ae0beb72bf05547fe24",
     "docs/godot-port/oracles/inc_c1_vectors.txt": "271cac3673f9fcae008420ac4e4909fc8eeceeed14074d90c463ccda7b61f24f",
+    "docs/godot-port/oracles/inc_c2_oracles.json": "56c681ad281529e6a90de586f66641d179f752e4203d7b5466ce1b3e80f7dc4a",
     "docs/godot-port/scenarios/MANIFEST.json": "abe91dce9975ae23bd923cdd7827689e93c2bebea68d941acb058cc908cc358d",
-    "tools/asset_gen/godot_port/gen_c1_oracles.py": "2e2e9dc1fbd97dc8f3b4c75cb72276faba14b9ca5c66c20108494042d1184e7a"
+    "tools/asset_gen/godot_port/gen_c1_oracles.py": "8e76203ba1b384fe4700562536903d0ec1ca1e83085994df28695a7b302605a6",
+    "tools/asset_gen/godot_port/gen_c2_oracles.py": "d622b66c4fe551bf1832595a1848016e135b9bf56a9ac9a5e49e5eae014f5218"
   },
   "version": 1
 }

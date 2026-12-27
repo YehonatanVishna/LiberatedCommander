@@ -3,6 +3,7 @@
 // Hash-locked in docs/godot-port/LOCKED_ORACLES.json (spec-oracle commit).
 
 /// Quarter-wave sine raw Q16.16 values at `k * pi / 512` for `k` in `0..=256`.
+#[rustfmt::skip]
 pub(crate) const SIN_Q16_TABLE: [i32; 257] = [
     0, 402, 804, 1206, 1608, 2010, 2412, 2814,
     3216, 3617, 4019, 4420, 4821, 5222, 5623, 6023,
@@ -40,6 +41,7 @@ pub(crate) const SIN_Q16_TABLE: [i32; 257] = [
 ];
 
 /// CORDIC `atan(2^-i)` pre-rotations in binary Angle units (round half away from zero).
+#[rustfmt::skip]
 pub(crate) const ATAN_CORDIC_ANGLES: [i64; 16] = [
     8192, 4836, 2555, 1297, 651, 326, 163, 81,
     41, 20, 10, 5, 3, 1, 1, 0,

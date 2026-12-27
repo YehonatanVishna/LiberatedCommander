@@ -69,6 +69,11 @@ class C1OracleTests(unittest.TestCase):
             self.assertEqual(actual_sha, expected_sha, f"SHA-256 mismatch for locked file {rel}")
 
     def test_locked_oracles_match_generator_bytes_exactly(self):
+        trig_txt = (REPO_ROOT / "crates" / "lc-math" / "src" / "trig_table.rs").read_text(encoding="utf-8")
+        self.assertEqual(
+            trig_txt.count("#[rustfmt::skip]"), 2,
+            "locked Rust tables must carry #[rustfmt::skip] so cargo fmt never reflows and changes SHA-256",
+        )
         payloads = gen_c1_oracles.build_oracle_payloads()
         self.assertEqual(len(payloads), 3)
         for rel, expected_bytes in payloads.items():

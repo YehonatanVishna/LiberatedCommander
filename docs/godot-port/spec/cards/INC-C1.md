@@ -63,8 +63,8 @@
 - `pub fn dot(self, other: Self) -> Fixed`: `self.x * other.x + self.y * other.y` (uses `Fixed` `Mul` half-away-from-zero and saturating `Add` — Python `i32_saturating(fixed_mul(x1,x2) + fixed_mul(y1,y2))`).
 - `pub fn len_sq_q32(self) -> i128`: exact unrounded sum of squared raw components `i128::from(self.x.to_raw()) * i128::from(self.x.to_raw()) + i128::from(self.y.to_raw()) * i128::from(self.y.to_raw())` (units: `(Q16.16 raw)^2` = Q32.32; fits `i128` for ALL `i32` raw values — never saturates). Also test `len_sq_q32` explicitly in unit tests even though `VEC2` lines test `len`/`dist_sq_q32`.
 - `pub fn dist_sq_q32(self, other: Self) -> i128`: `dx = i128::from(self.x.to_raw()) - i128::from(other.x.to_raw())` (computed directly in `i128` from raw `i32` BEFORE subtracting so difference NEVER saturates even for `i32::MIN` vs `i32::MAX`!), `dy` likewise, returns `dx * dx + dy * dy` (`i128`).
-- `pub fn len(self) -> Fixed`: `let r = isqrt_u128(self.len_sq_q32() as u128);` clamp `r` to `i128::from(i32::MAX)` max (`min`), return `Fixed::from_raw(r.min(i128::from(i32::MAX)) as i32)` — **floor-rounded** Q16.16 length, saturating at `Fixed::MAX` only above `~32767.999` world units.
-- `pub fn dist(self, other: Self) -> Fixed`: `r = isqrt_u128(self.dist_sq_q32(other) as u128)` → `Fixed::from_raw(r.min(i128::from(i32::MAX)) as i32)`.
+- `pub fn len(self) -> Fixed`: `let r = isqrt_u128(self.len_sq_q32() as u128);` return `Fixed::from_raw(r.min(i32::MAX as u128) as i32)` (`r` is `u128`, so clamp bound is `i32::MAX as u128`) — **floor-rounded** Q16.16 length, saturating at `Fixed::MAX` only above `~32767.999` world units.
+- `pub fn dist(self, other: Self) -> Fixed`: `r = isqrt_u128(self.dist_sq_q32(other) as u128)` → `Fixed::from_raw(r.min(i32::MAX as u128) as i32)`.
 - `pub fn scale(self, s: Fixed) -> Self`: `Self::new(self.x * s, self.y * s)`.
 - `impl Add`, `Sub`, `Neg` for `FixedVec2` (`type Output = Self`) using componentwise `Fixed` saturating ops.
 

@@ -170,6 +170,7 @@ def build_trig_table_rs(table: List[int], atans: List[int]) -> bytes:
         "// Hash-locked in docs/godot-port/LOCKED_ORACLES.json (spec-oracle commit).",
         "",
         "/// Quarter-wave sine raw Q16.16 values at `k * pi / 512` for `k` in `0..=256`.",
+        "#[rustfmt::skip]",
         "pub(crate) const SIN_Q16_TABLE: [i32; 257] = [",
     ]
     for i in range(0, 257, 8):
@@ -179,6 +180,7 @@ def build_trig_table_rs(table: List[int], atans: List[int]) -> bytes:
         "];",
         "",
         "/// CORDIC `atan(2^-i)` pre-rotations in binary Angle units (round half away from zero).",
+        "#[rustfmt::skip]",
         "pub(crate) const ATAN_CORDIC_ANGLES: [i64; 16] = [",
     ]
     for i in range(0, 16, 8):

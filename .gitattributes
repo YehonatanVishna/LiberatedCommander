@@ -16,6 +16,7 @@
 /scripts/*.ps1 text eol=lf
 /scripts/*.sh text eol=lf
 /tools/asset_gen/godot_port/**/*.py text eol=lf
+/tools/asset_gen/export_godot/** text eol=lf
 /tools/asset_gen/spec_freeze.py text eol=lf
 /tools/asset_gen/tests/godot_port/**/*.py text eol=lf
 /docs/godot-port/** text eol=lf
