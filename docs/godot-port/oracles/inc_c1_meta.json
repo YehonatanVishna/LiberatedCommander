@@ -1,0 +1,20 @@
+{
+  "cordic_iterations": 16,
+  "cordic_normalization_msb_bit": 48,
+  "counts": {
+    "ATAN": 6338,
+    "COS": 8203,
+    "SCALE": 400,
+    "SIN": 65536,
+    "SQRT": 1399,
+    "VEC2": 707
+  },
+  "increment": "INC-C1",
+  "measured_atan2_max_error_angle_units_vectors": 3,
+  "measured_sin_max_abs_error_lsb_all_65536": 1.177233,
+  "predeclared_atan2_max_error_angle_units": 8,
+  "predeclared_sin_max_abs_error_lsb": 2,
+  "schema_version": 1,
+  "sin_angle_step_units": 64,
+  "sin_table_quarter_intervals": 256
+}

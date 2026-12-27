@@ -26,6 +26,7 @@ GODOT_PORT_TEST_MODULES = [
     "tools.asset_gen.tests.godot_port.test_command_overlay_and_effects",
     "tools.asset_gen.tests.godot_port.test_spec_freeze",
     "tools.asset_gen.tests.godot_port.test_ci_and_e2e_scripts",
+    "tools.asset_gen.tests.godot_port.test_c1_oracle",
 ]
 
 
