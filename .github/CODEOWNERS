@@ -1,0 +1,10 @@
+# Code owner review required for oracle, invariant, and legal files (PLAN.md §13.9).
+# Requires branch protection "Require review from Code Owners" on main to take effect on GitHub.
+
+/LICENSE.md                                            @YehonatanVishna
+/ASSETS_LICENSE.md                                     @YehonatanVishna
+/docs/godot-port/scenarios/                            @YehonatanVishna
+/docs/godot-port/LOCKED_ORACLES.json                   @YehonatanVishna
+/docs/godot-port/SIM_INVARIANTS.tsv                    @YehonatanVishna
+/docs/godot-port/BEHAVIOR_PARITY.tsv                   @YehonatanVishna
+/tools/asset_gen/export_godot/oracle_tables.py         @YehonatanVishna

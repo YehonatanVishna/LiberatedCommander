@@ -1,0 +1,107 @@
+# Escape & Review Process Log
+
+Per PLAN.md §13.7: tracks defects caught by adversarial review / oracles that passed earlier machine gates, and the process or test changes made so the same class cannot silently pass again.
+
+## Entry 1 — Phase 0 Round-1 blind adversarial review (8 reviewers on `opencode-go/deepseek-v4.1-flash`)
+
+Scope reviewed: 4 Phase 0 increment diff files (`INC-P0-A`..`INC-P0-D`), each reviewed by two independent fresh-context reviewers (A = spec/parity with spec card; B = blind cross-cutting diff+rules only, neither seeing implementer reasoning or each other). Machine gates (fmt, clippy `-D warnings`, 24 unit tests, `review_guard`, 44 Python tests) were all green before review.
+
+### Notable confirmed catches that machine gates and existing tests missed
+
+1. **`LogicRng::next_u32_below` always returned 0 (`INC-P0-A`, caught independently by BOTH Reviewer A and Reviewer B — blocker):**
+   - Code fed a 32-bit value (`next_u64() >> 32`) into Lemire multiply-high and shifted `>> 64` → product `< 2^64` so `prod >> 64 == 0` always.
+   - **Why tests missed it:** unit test only asserted `next_u32_below(7) < 7` — a tautological upper-bound check trivially satisfied by constant `0`.
+   - **Process fix (applied to `REVIEW_RULES.md` and test author cards):**
+     - Rule added: range/uniformity tests must assert **non-degeneracy** (at least K distinct outputs over N draws and hits of non-zero values) and compare against **independent cross-language golden vectors** (exact Python `((x * bound) >> 64)` over full 64-bit xoshiro outputs), never just `< bound`.
+     - Also `review_guard.py` test quality review prompt for Reviewer A now explicitly asks for tautological range checks (`assert!(x < bound)` on unsigned draws without lower-bound/diversity check).
+2. **`canonical_sort_commands` depended on packet arrival order when `(slot, seq)` tied (`INC-P0-B`, caught independently by BOTH Reviewer A and Reviewer B — major desync risk):**
+   - Stable `sort_by_key` on `(slot, seq)` left equal-key entries in input arrival order.
+   - **Process fix:** canonical sort must use a **total order** over all compared fields (`(slot, seq, payload_bytes)`), and tests must permute input order (`reverse()`) and assert identical outputs. Added to `REVIEW_RULES.md` network rule.
+3. **Windows path canonicalization bypasses in `lc-data` (`INC-P0-B`):** trailing-space/dot segments (`".. "`), case-variant collisions (`Foo.data`/`foo.data`), control/wildcard chars, reserved device names (`CON.data`) accepted.
+   - **Process fix:** canonical data paths restricted to **lowercase ASCII allowlist** segment grammar (no dots/spaces/uppercase in stems, `.data`/`.json` extension only, reserved device stems blocked), and test suite includes Win32 normalization cases.
+4. **Static review gate (`review_guard.py`) bypasses and false positives (found by both reviewers on `INC-P0-C` — 14 distinct concrete cases):**
+   - Escaped backslash char literal `'\\'` lexer off-by-one swallowed code up to next apostrophe; `cr#"..."#` raw C-strings unhandled.
+   - `1.` and `1.e3` float literals bypassed `NO_FLOAT_LITERALS`; hex integers like `0xf32` and char escapes `'\u{1f32}'` falsely flagged.
+   - UFCS `Option::unwrap(o)` and `core::ffi::c_float` bypassed `NO_UNWRAP_EXPECT` / `NO_FLOAT_TYPES`.
+   - `debug_assert![...]` / `debug_assert!{...}` delimiters skipped; mutating methods like `.or_insert` missed.
+   - `use std::{fs}` bypassed `std::fs` ban in `lc-gdext`; `#[cfg_attr(test, ignore)]` bypassed `NO_IGNORED_TESTS`; non-`#[cfg(test)]` `#[test]` fns and `crates/*/tests/*.rs` false-positived; doc/non-doc comment paragraph merging hid excuse comments; `verify_phase0.py` Godot gate missed generic `ERROR:` lines on import/run.
+   - **Process fix:** all 14 repro cases turned into permanent regression tests in `test_review_guard.py` (written before/alongside fix and verified to catch old behavior — see fix commit diff). Also added `clippy.toml` defense-in-depth for disallowed filesystem/types/methods.
+5. **INI & map reader robustness gaps (`INC-P0-D`):**
+   - `parse_ini` failed on 3 of 78 generator-emitted core INIs (`Credits.ini` bare `Blank`, `GameLODPresets.ini` single-line `LODPreset` records) and `MapCache.ini` uppercase `END`; `parse_percent('50')` missed C++ always-divide-by-100 rule; `//` wrongly treated as inline comment (C++ uses `;` only) and `\` wrongly treated as quote escape; `map_reader` assumed `HeightMapData` chunk order before `BlendTileData`, trusted negative counts/lengths from `DataChunkReader`, coerced string `'No'` with `bool()` to `True`, and silently discarded non-empty `PlayerScriptsList` bodies.
+   - **Process fix:** added regression test iterating **all 78+ generator INI files** through `parse_ini` (zero exceptions allowed), uppercase `END` via `MapCache.ini` round-trip, chunk-order permutation test, negative-length fuzz checks (`MapFormatError`), string bool coercion tests, and raw preservation of `PlayerScriptsList` bytes. Spec card `INC-P0-D.md` updated to C++ `;`-only comment parity and `END` case-insensitivity.
+
+### Machine-caught oracle mismatch (earlier in Phase 0 setup, pre-review)
+- During `lc-math` bring-up, golden xoshiro test failed: Python reference generator had a typo `z >> 32` instead of canonical SplitMix64 finalizer `z >> 31`. Investigation proved Rust matched published canonical SplitMix64(0) reference vectors (`0xE220A8397B1DCDAF`, `0x6E789E6AA1B965F4`). Fixed Python generator values and added explicit SplitMix64 published-vector test to lock algorithm identity. Lesson: cross-language golden vectors must themselves be anchored to at least one published specification test vector, not two copies of the same potentially-typo'd formula.
+
+## Entry 2 — Round-2 fresh blind review catches (input DoS & spec consistency)
+
+### A. Round-2 D reviewers found denial-of-service and silent data-loss bugs (verified with watchdog subprocess tests)
+1. **Infinite-loop hang on negative chunk size in map reader (`blocker`):**
+   - Reviewer B crafted a `.map` containing a nested `PlayerScriptsList` chunk header with `size = -10` and confirmed `read_map_bytes` **hung indefinitely** (watchdog killed process after 2 s). Root cause in legacy `DataChunkReader`: `open_chunk` accepted negative `size` (`end_pos = _pos + size < _pos`), and `_read_raw(n)` accepted negative `n` (rewinding `_pos` backwards), so `read_remaining()` rewound to the same offset forever inside `while not r.at_end_of_chunk()`.
+   - **Process / code fix:**
+     - Fix **at the lowest shared primitive** (`DataChunkReader._read_raw` and `open_chunk`), not just at one caller: reject `n < 0` in `_read_raw` (`ValueError`), reject `size < 0` in `open_chunk` (`ValueError`), and reject child `end_pos` beyond parent chunk `end_pos`.
+     - Proof of termination: every `open_chunk` consumes 10 header bytes and with `size >= 0`, `end_pos >= pos_after_header` = `pos_before_open + 10`; `close_chunk` never moves `_pos` backwards — so each open/close pair advances `_pos` by **≥ 10 bytes**, making infinite chunk loops mathematically impossible.
+     - Also `map_reader` validates `sub_size >= 0` before reading sub-chunk bodies and wraps inner errors into `MapFormatError` via top-level boundary wrapper.
+2. **Billion-digit integer expansion hang in `parse_int('1e1000000000')` (DoS, GIL-blocked >10 s):**
+   - Python `Decimal` happily parses `1E+1000000000` and `int(d)` expands it into a 1,000,000,001-digit integer blocking CPU/memory.
+   - **Fix & rule:** numeric INI parsers must validate **grammar and input string length BEFORE numeric conversion** (`re.fullmatch(r"[+-]?\d+", s)` and digit count ≤ 20 for SAGE integers, rejecting `1e2`, underscores, and exponent strings; duration helpers cap magnitude e.g. `|ms| <= 1e9` before `ceil`/int math). Never run `int(Decimal(untrusted))` on unbounded exponent strings.
+3. **`NaN`/`sNaN`/`Infinity` leaked through `Decimal`:**
+   - `Decimal('NaN')` is a valid Decimal object; comparisons raise `InvalidOperation` and `int()` raises `OverflowError` instead of `IniParseError`.
+   - **Fix & rule:** `parse_decimal` checks `d.is_finite()` immediately after construction (raising `IniParseError` otherwise), and duration helpers wrap `decimal`/`overflow` errors into `IniParseError`.
+4. **Silent data loss & parser bounds gaps:**
+   - `parse_ini` returned `root.children` only, dropping `root.fields` → top-level `LODPreset` records in `GameLODPresets.ini` vanished (`parse_ini` returned `[]`). Our earlier test only asserted *absence of exceptions* across 75 INIs — **not content preservation**.
+   - `n_blend_slots` / `n_cliff_slots` = 0 accepted (`range(count - 1)` negative → 0 items read, `close_chunk` skipped leftover payload); multiple `PlayerScriptsList` chunks overwrote one key; `HeightMapData` accepted `width = height = 2e9` with `data_size = 1` without checking `width * height == data_size`.
+   - **Fixes & rules:**
+     - Root-level fields preserved in returned list via explicit `GlobalFields` block; test asserts exact `LODPreset` count and values accessible, not just no-exception.
+     - Slot counts enforced `>= 1` (reserved slot 0 invariant); `width * height == data_size` checked in exact Python integers before reading bytes; multiple `PlayerScriptsList` bodies accumulated in ordered `player_scripts_bodies` list (nothing overwritten).
+     - **New rule (to merge into `REVIEW_RULES.md` after active reviewers finish reading it):** parser tests must assert **semantic content and round-trip completeness**, not merely `parse() does not raise`. Every `while` loop reading untrusted stream headers must have a provable strict cursor-progress invariant per iteration. Denial-of-service regression tests must run inside `subprocess.run(..., timeout=N)` so a future regression fails fast instead of hanging CI forever.
+
+### B. Other Round-2 & spec-review catches recorded for triage
+- `INC-P0-A` `MAX_PENDING_COMMANDS` `pub const` in private `world` module omitted from `lib.rs` `pub use` → fixed by adding `MAX_PENDING_COMMANDS` to `pub use world::{...}` in `crates/lc-sim/src/lib.rs` (verified with `cargo test -p lc-sim` green). Rule: any `pub const`/type listed in spec card deliverables must be reachable from crate root (add crate-root import compile test).
+- `INC-P0-E` Reviewer 1 found 8 spec/rulebook inconsistencies (being fixed after Reviewer E2 finishes reading same files):
+  - HAZMAT `FLAME` multiplier conflict: `PLAN.md` §4.2 line had draft `0.25` (−75%) while locked `upgrade_effects.py`/tests/desc had `0.5` (−50%). Decision: **align `PLAN.md` to locked `0.5`** (poison immunity + 50% flame reduction) so PLAN, single-source table, tooltips, and `SPEC_FREEZE.md` all agree.
+  - `SPEC_FREEZE.md` missing the full 14-upgrade parameter table (`render_markdown` stored `upgrade_effects` but never rendered it) → add rendered 14-row upgrade table with params, prereq, purchasing buildings, and truthful description directly from `UPGRADE_EFFECTS`.
+  - EMP Mines button set placement wording vs overlay (`CS_SyndicateHQ` + `CS_SyndicateTech` — avoid shared `CS_StructureSell` used by non-Syndicate buildings); align `PLAN.md` and `SPEC_FREEZE.md` text to exact sets (or explicit clone sets).
+  - Junk Repair out-of-combat flag explicit `resets_on_firing` / `last_damage_or_shot_tick` parameter and spec wording ("neither took damage nor fired a weapon").
+  - `SIM_INVARIANTS.tsv` `test_ids` had `test_` prefix not matching Rust `fn` names (Rust test functions have no `test_` prefix in our code) → fix all IDs to exact Rust function names and add Python test asserting every `test_ids` entry in TSV resolves to a real `fn <name>(` in `crates/**/*.rs`.
+  - Power pulse/interval schedule ambiguity (`count * interval` vs `(count-1) * interval` wording `6.4s`/`5.3s`, inclusive pulse indices giving 11 pulses instead of 10): specify exact half-open schedule in `power_params.py` and `SPEC_FREEZE.md` — impacts/salvos spawn at `t0 + i*interval_ticks` for `i in range(count)` (span between first and last = `(count-1)*interval`), and periodic pulses fire at `t0 + (i+1)*interval_ticks` for `i in range(duration_ticks // interval_ticks)` (strictly `0..num_pulses` half-open count, never `0..=` inclusive!). Document exact formulas and make `truthful_desc` match computed spans.
+  - Stale `power_params` airstrike comment (`45` instead of `42`) and `BEHAVIOR_PARITY.tsv` `planned_test_id` prefix `'py ...'` / duplicate ID row — clean up and enforce TSV column validators in Python tests.
+- `INC-P0-C` Round-2 spec reviewer found 5 additional gate/report bugs (to fix once C blind reviewer finishes reading them):
+  - `verify_phase0.py` Gate 7 result dict omitted `stdout`/`stderr` keys → failure path `record()` raised `KeyError` and never wrote `build/phase0_report.json` (masked because Godot passed). Also 4 gates called `results.append(r)` AND `record(r)` (which appends internally) duplicating entries so 9 checks reported `13/13` — clean single-append ownership via `record()` and ensure every result dict includes `stdout`/`stderr` keys. Lesson: **failure reporting paths must be exercised by tests** (inject synthetic failed gate result and assert JSON report written and exit code nonzero — happy-path tests never touch failure branch!).
+  - `review_guard.py` `strip_cfg_test_items` stopped at `;` inside `[T; N]` array types before `{`, leaving partial item tokens and false `NO_FLOAT_LITERALS` on `#[cfg(test)] static E: [f32; 4] = ...` → fix item skipper to track bracket/paren depth (`[]` and `()`) and only treat `;` as item terminator when `brace_depth == 0 and bracket_depth == 0 and paren_depth == 0`.
+  - `////` four-slash comments treated as doc (`rest.startswith("/")` matched all slash runs) → Rust doc comments are exactly `///` (but not `////`) or `//!`; set `is_doc` accordingly.
+  - Bare prefix mutator calls inside `debug_assert!(set_foo(3))` / `add_energy(5)` missed because prefix check required preceding `.`/`::` → flag any ident starting mutating prefix followed by `(` regardless of preceding token.
+
+## Entry 3 — Round-3 verification, clippy activation, and tooling gotchas
+
+1. **`parse_decimal` accepted PEP 515 underscores and Unicode digits (Round-3 fuzz minor):**
+   - `Decimal("1_0")` = 10 and `Decimal("١٢٣")` = 123 succeeded while `parse_int` rejected both — inconsistent with SAGE ASCII `scanReal`.
+   - **Fix:** `_PLAIN_DECIMAL_RE` (`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`), `len(s) <= 64`, and `abs(d.adjusted()) <= 100` exponent cap inside `parse_decimal` itself (so even callers doing `int(parse_decimal(x))` are protected in O(1) from exponent bombs). Permanent tests cover underscores, Arabic-Indic/fullwidth digits, `1e101`, `1e-101`.
+2. **`clippy.toml` alone does not enable lints (`E2` B3 catch):**
+   - `clippy.toml` defines configuration for `disallowed_methods`/`disallowed_types`, but Clippy leaves those lints at `allow` unless Cargo/compiler lint levels opt in. None of our manifests enabled them → config was silently inert.
+   - **Fix & lesson:** root `Cargo.toml` declares `[workspace.lints.clippy] disallowed_methods = "deny"` and `disallowed_types = "deny"`, and every crate's `Cargo.toml` has `[lints] workspace = true`. Verified empirically with a temporary negative probe (`std::fs::read` + `HashMap` failed clippy with exit 101 citing both disallowed lints, then probe deleted) and clean workspace clippy (`-D warnings` exit 0).
+   - **Gotcha:** Cargo 1.101 deprecates kebab-case `disallowed-methods` / `disallowed-types` keys in **`Cargo.toml`** in favor of underscore names (emits manifest warnings); `clippy.toml` keys remain kebab-case `disallowed-methods` / `disallowed-types`. Also aligned `PLAN.md` §6.4 (`user://` I/O uses Godot `FileAccess`/`DirAccess`, never `std::fs`) and `REVIEW_RULES.md` Rule 21 so docs do not contradict the ban.
+3. **`make_review_diff.py` dumped unchanged tracked files as "NEW UNTRACKED":**
+   - Line `is_untracked = st.startswith("??") or st == ""` treated clean tracked files (empty `git status --porcelain`) as untracked and appended their full contents to review diffs.
+   - **Fix:** `is_untracked = st.startswith("??")` only — unchanged tracked files are omitted from diffs.
+4. **Windows case-insensitive directory collision (`tests/` vs `Tests/`):**
+   - Repo already has tracked `Tests/` (capital T) directory for legacy test scripts. On Windows writing `tests/godot_e2e/...` landed physically in `Tests/godot_e2e/` while git pathspec `tests/godot_e2e` failed `ls-files`.
+   - **Rule:** on Windows hosts with existing capital-case directories, verify physical `git ls-files` casing before writing cross-platform paths; canonical E2E path is `Tests/godot_e2e/` and all scripts/workflow/card references must use exact `Tests/godot_e2e/` so Linux CI finds the file.
+5. **Godot headless `--import` must never be combined with `--quit`:**
+   - Combining `--import --quit` crashes Godot 4.7.2 at `0xC0000005` during layout load. Passing `--import` alone imports resources, writes `.godot/extension_list.cfg` (required at runtime to load `.gdextension` files — running Godot without ever importing fails to load GDExtensions!), and exits cleanly with code 0.
+   - Encoded in `scripts/verify_phase0.py`, `scripts/run_godot_e2e.py`, `scripts/ci_phase0.py`, and `scripts/dev_build.ps1`/`.sh`. Also documented gdext 0.5.6 API details in `TOOLCHAIN.md` (`WithBaseField`, `try_get_node_as`, `delta: f32`, `gdext_rust_init`).
+
+## Entry 4 — Round-3 fix-verification catches and sentinel-test rule
+
+1. **Generic angle-bracket commas truncated `#[test]` item skipping (`INC-P0-C` R3 reviewer C3-1):**
+   - `#[test] fn t() -> Result<(), String> { let _ = Some(1).unwrap(); Ok(()) }` stopped skipping at the `,` inside `Result<(), String>` and flagged `.unwrap()` inside the test body (`NO_UNWRAP_EXPECT`). Similarly `fn helper<T, U>()` stopped at `,` inside `<T, U>`.
+   - **Fix:** bounded lookahead `_looks_like_generic_open` (≤200 tokens, bails on `;`/`{`/`}` at local depth 0) plus `d_angle` tracking on `<` (following header ident) and `>`/`>>`; `,` terminates only when `d_angle == 0`, while `;` at brace/paren/bracket depth 0 always terminates as a safety bailout. `<` comparisons like `const C: bool = A < B;` do not start angle groups because lookahead hits `;` without `>`.
+2. **Vacuous test masked the skipper bug (`C3-2`) — sentinel-token test rule:**
+   - Existing test used `#[test] fn t() -> Result<(), [u8; 4]> { Ok([]) }` — body contained NO banned tokens, so partial stripping that left `{ Ok([]) }` unstripped still returned `[]` and passed!
+   - **Rule & fix:** every code-stripping/skipping test must place **sentinel forbidden tokens inside** the region expected to be skipped (e.g. `let x: f32 = 1.0; Some(1).unwrap()` inside the test body) AND assert clean output, PLUS place **sentinel violation code immediately after** the skipped item (e.g. `fn bad_prod() { let y: f32 = 1.0; }`) and assert it IS still caught (proving neither over-swallowing nor under-swallowing). Applied to `Result<(), [u8; 4]>`, `Result<(), String>`, `<T, U>`, nested `>>` generics, struct field `Result<u32, u32>,`, `A < B` const control.
+3. **Clean Round-3 closures:**
+   - `INC-P0-F` R3 blind verification reviewer returned **clean (0 findings)** after `_failed`/null guards, untyped `_sim` Variant handle, `Tests/godot_e2e/` canonical casing, strict `--godot` explicit checks, and workflow `Tests/**` filters.
+   - `INC-P0-D` R3 reviewers returned clean / 1 minor (ASCII decimal grammar — fixed). `INC-P0-A`/`B` clean in R2.
+   - Full `ci_phase0.py` and `verify_phase0.py` (9/9 unique gates) run green locally including live Godot 4.7.2 engine E2E (tick advance, pause freeze of tick+hash, resume, exit 0, zero error lines).
+
+

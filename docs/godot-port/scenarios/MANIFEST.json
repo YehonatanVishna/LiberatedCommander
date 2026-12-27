@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "description": "Declarative Python-owned simulation scenario oracle manifest (PLAN.md §13.6). Populated starting Phase 2 as lc-sim mechanics land.",
+  "scenarios": []
+}

@@ -1,0 +1,7 @@
+{
+  "description": "SHA-256 manifest of protected oracle files that implementer and fixer subagents may never edit (PLAN.md \u00a713.6). Only orchestrator spec-oracle commits update this file. SIM_INVARIANTS.tsv is intentionally NOT hash-locked because implementers update it when adding sim fields; CODEOWNERS protects it on main PRs.",
+  "files": {
+    "docs/godot-port/scenarios/MANIFEST.json": "abe91dce9975ae23bd923cdd7827689e93c2bebea68d941acb058cc908cc358d"
+  },
+  "version": 1
+}

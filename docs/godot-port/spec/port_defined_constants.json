@@ -1,0 +1,388 @@
+{
+  "capture": {
+    "channel_ticks": 450,
+    "description": "15.0 s channel (450 ticks at 30 Hz) and adjacency within target geometry radius + 30 world units (ground distance) for units with `can_capture` and player upgrade `Upgrade_InfantryCaptureBuilding`. Legacy had no capture INI attached so no legacy capture time/range existed.",
+    "range_padding": "30"
+  },
+  "cash_bounty": {
+    "bounty_percent": "0.2",
+    "description": "20% bounty percent for `SCIENCE_INS_BOUNTY`, using exact C++ formula `ceil(victim_cost_to_build * percent)` skipping under-construction victims."
+  },
+  "controls": {
+    "camera_bookmark_actions": {
+      "pattern": "bookmarks 1..4: recall `key=KEY_F<n+4>, mods=''`, save `mods='SHIFT'` (F5..F8)"
+    },
+    "control_group_actions": {
+      "pattern": "groups 0..9: select `key=KEY_<n>, mods=''` (double-tap centers camera), assign `mods='CTRL'`, add `mods='SHIFT'` for n in 0..9"
+    },
+    "default_keymap_actions": {
+      "attack_move": [
+        {
+          "key": "A",
+          "mods": ""
+        }
+      ],
+      "camera_down": [
+        {
+          "key": "DOWN",
+          "mods": ""
+        }
+      ],
+      "camera_left": [
+        {
+          "key": "LEFT",
+          "mods": ""
+        }
+      ],
+      "camera_reset": [
+        {
+          "key": "HOME",
+          "mods": ""
+        }
+      ],
+      "camera_right": [
+        {
+          "key": "RIGHT",
+          "mods": ""
+        }
+      ],
+      "camera_rotate_left": [
+        {
+          "key": "Q",
+          "mods": ""
+        }
+      ],
+      "camera_rotate_right": [
+        {
+          "key": "E",
+          "mods": ""
+        }
+      ],
+      "camera_up": [
+        {
+          "key": "UP",
+          "mods": ""
+        }
+      ],
+      "camera_zoom_in": [
+        {
+          "key": "EQUAL",
+          "mods": ""
+        },
+        {
+          "key": "PAGEUP",
+          "mods": ""
+        }
+      ],
+      "camera_zoom_out": [
+        {
+          "key": "MINUS",
+          "mods": ""
+        },
+        {
+          "key": "PAGEDOWN",
+          "mods": ""
+        }
+      ],
+      "chat_all": [
+        {
+          "key": "ENTER",
+          "mods": ""
+        }
+      ],
+      "chat_allies": [
+        {
+          "key": "ENTER",
+          "mods": "CTRL"
+        }
+      ],
+      "evacuate": [
+        {
+          "key": "D",
+          "mods": ""
+        }
+      ],
+      "force_attack": [
+        {
+          "key": "F",
+          "mods": ""
+        }
+      ],
+      "guard": [
+        {
+          "key": "G",
+          "mods": ""
+        }
+      ],
+      "idle_worker_next": [
+        {
+          "key": "PERIOD",
+          "mods": ""
+        },
+        {
+          "key": "I",
+          "mods": "CTRL"
+        }
+      ],
+      "pause_menu": [
+        {
+          "key": "ESCAPE",
+          "mods": ""
+        }
+      ],
+      "scatter": [
+        {
+          "key": "X",
+          "mods": ""
+        }
+      ],
+      "select_all_army": [
+        {
+          "key": "A",
+          "mods": "CTRL"
+        }
+      ],
+      "select_builder_next": [
+        {
+          "key": "B",
+          "mods": ""
+        }
+      ],
+      "select_matching": [
+        {
+          "key": "W",
+          "mods": ""
+        }
+      ],
+      "stop": [
+        {
+          "key": "S",
+          "mods": ""
+        }
+      ],
+      "toggle_hud": [
+        {
+          "key": "F9",
+          "mods": ""
+        }
+      ],
+      "view_command_center": [
+        {
+          "key": "H",
+          "mods": ""
+        }
+      ],
+      "view_last_radar_event": [
+        {
+          "key": "SPACE",
+          "mods": ""
+        }
+      ]
+    },
+    "default_use_alternate_mouse": true,
+    "double_click_ms": 500,
+    "keymap_design_note": "Non-conflicting complete default set replacing legacy partial/broken CommandMap bindings. `A` = Attack-Move cursor mode (cancelable, never stuck force-attack); `F` = Force-Attack ground cursor mode; `G` = Guard; `X` = Scatter (correctly labeled); arrows scroll only (Q/E rotate camera \u2014 no dual scroll+rotate); Ctrl+A = select all combat units; Shift-add handled directly by input controller. Hotkeys screen in Godot lets user rebind every action; CI test asserts zero duplicate (key, mods) combinations across all actions including groups and bookmarks.",
+    "note": "Port default `use_alternate_mouse = true` (right-click context orders \u2014 standard modern RTS expectation and consistent with PLAN.md input design); player can switch to legacy-style left-click orders (`false`) in Options > Controls. RMB-drag scroll works in BOTH modes using 8 px / 100 ms click-vs-drag threshold. Shift-click adds/removes selection directly (works always).",
+    "prefer_selection_modifier": "SHIFT",
+    "right_mouse_scroll_with_alternate_mouse": true
+  },
+  "insurgent_demo_trap_fix": {
+    "arming_ticks": 30,
+    "description": "Gives `InsurgentDemoTrap` (which has WeaponSet Wep_InsurgentTrap in INI but no AI/trap module in legacy) a `DemoTrap` behavior: arms after 30 ticks, triggers on first enemy ground unit entering 45-unit radius, deals `Wep_InsurgentTrap` splash damage via standard AoE damage pipeline, then self-destructs via death cleanup. Tooltip describes it as proximity explosive trap.",
+    "trigger_radius": "45"
+  },
+  "player_kill_xp_formula": {
+    "conditions": "Awarded as player skill points (XP toward Rank) only for kills of ENEMY-completed units/structures (not neutral, not allied, not under-construction, not attacker==victim player). Fixes legacy default SkillPointValue=0 inertness while keeping Rank.ini thresholds 800/2000/3600/5600.",
+    "formula": "max(1, victim_build_cost // 4)"
+  },
+  "power_effect_params": {
+    "SP_BallisticMissile": {
+      "blast_rings": [
+        {
+          "delay_ticks": 0,
+          "inner_radius": "60",
+          "max_damage": 2500,
+          "min_damage": 300,
+          "outer_radius": "150"
+        },
+        {
+          "delay_ticks": 15,
+          "inner_radius": "35",
+          "max_damage": 800,
+          "min_damage": 100,
+          "outer_radius": "110"
+        },
+        {
+          "delay_ticks": 30,
+          "inner_radius": "20",
+          "max_damage": 300,
+          "min_damage": 50,
+          "outer_radius": "70"
+        }
+      ],
+      "damage_type": "EXPLOSION",
+      "death_type": "EXPLODED",
+      "flight_ticks": 150,
+      "handler": "missile_strike",
+      "knockback_impulse": "120",
+      "launch_delay_ticks": 30,
+      "scorch_fx": "FX_ExplosionLarge",
+      "truthful_desc": "Superweapon: Launches a strategic missile at target (6s to impact). Detonates in three expanding blast rings up to 150 radius with heavy blast damage and shockwaves."
+    },
+    "SP_CoalitionAirstrike": {
+      "bomb_interval_ticks": 8,
+      "bombs_per_jet": 5,
+      "damage": 160,
+      "damage_radius": "30",
+      "damage_type": "EXPLOSION",
+      "death_type": "EXPLODED",
+      "handler": "airstrike",
+      "jet_count": 2,
+      "line_half_length": "42",
+      "parallel_spacing": "18",
+      "start_delay_ticks": 30,
+      "truthful_desc": "Calls in twin fighter-bombers to strike along a target line, dropping 5 bombs per aircraft within a 90-radius target zone."
+    },
+    "SP_CoalitionParadrop": {
+      "drop_visual_ticks": 45,
+      "formation_spread_radius": "32",
+      "handler": "spawn_ocl",
+      "ocl": "OCL_ParadropCoalition",
+      "reject_underwater": true,
+      "truthful_desc": "Airdrops a squad of 4 Assault Troopers at the target location."
+    },
+    "SP_CoalitionRecon": {
+      "allow_target_in_shroud": true,
+      "duration_ticks": 300,
+      "handler": "area_reveal",
+      "reveal_radius": "200",
+      "truthful_desc": "Reveals fog of war in a 200-radius target zone for 10 seconds."
+    },
+    "SP_InsurgentAmbush": {
+      "drop_visual_ticks": 0,
+      "formation_spread_radius": "32",
+      "handler": "spawn_ocl",
+      "ocl": "OCL_AmbushInsurgents",
+      "reject_underwater": true,
+      "truthful_desc": "Spawns an ambush squad of 5 Militia fighters at the target location."
+    },
+    "SP_InsurgentRepair": {
+      "duration_ticks": 150,
+      "handler": "repair_zone",
+      "heal_per_pulse": 40,
+      "pulse_interval_ticks": 15,
+      "radius": "120",
+      "truthful_desc": "Rapidly repairs friendly vehicles in a 120-radius target zone, restoring up to 400 HP per vehicle over 10 pulses spaced 15 ticks apart (5s total)."
+    },
+    "SP_OrbitalBeam": {
+      "beam_damage_radius": "28",
+      "damage_per_pulse": 180,
+      "damage_type": "DEFAULT",
+      "death_type": "EXPLODED",
+      "duration_ticks": 300,
+      "handler": "orbital_beam",
+      "knockback_impulse": "30",
+      "pulse_interval_ticks": 15,
+      "sweep_half_extent": "50",
+      "truthful_desc": "Superweapon: Ignites an orbital beam at target after 1.5s and sweeps across a 100-radius zone for 10s, firing 20 damage pulses against ground targets.",
+      "warmup_ticks": 45
+    },
+    "SP_RocketBarrage": {
+      "damage": 300,
+      "damage_type": "EXPLOSION",
+      "death_type": "EXPLODED",
+      "handler": "rocket_salvo",
+      "hazard_damage_per_pulse": 18,
+      "hazard_damage_type": "POISON",
+      "hazard_duration_ticks": 150,
+      "hazard_pulse_interval_ticks": 15,
+      "hazard_radius": "36",
+      "interval_ticks": 12,
+      "leave_hazard": true,
+      "rocket_count": 16,
+      "splash_radius": "48",
+      "spread_radius": "90",
+      "start_delay_ticks": 20,
+      "truthful_desc": "Saturates target area (up to 150 radius) with 16 toxic rockets spaced 12 ticks apart (0.4s between rockets), causing explosive impacts and lingering poison hazard zones for 5s."
+    },
+    "SP_SyndicateArtillery": {
+      "damage": 190,
+      "damage_type": "EXPLOSION",
+      "death_type": "EXPLODED",
+      "handler": "artillery_barrage",
+      "interval_ticks": 10,
+      "shell_count": 16,
+      "shell_flight_ticks": 30,
+      "splash_radius": "28",
+      "spread_radius": "80",
+      "start_delay_ticks": 20,
+      "truthful_desc": "Fires a heavy off-map artillery barrage of 16 shells spaced 10 ticks apart into a 110-radius target zone."
+    },
+    "SP_SyndicateEMP": {
+      "delay_ticks": 15,
+      "disabled_duration_ticks": 450,
+      "effect_radius": "130",
+      "handler": "emp_pulse",
+      "relationship_filter": "ENEMIES",
+      "truthful_desc": "Disables enemy vehicles and structures in a 130-radius target zone for 15 seconds. Does not harm units or structures."
+    },
+    "SP_SyndicateMines": {
+      "arm_ticks": 30,
+      "blast_radius": "20",
+      "damage": 130,
+      "damage_type": "EXPLOSION",
+      "detonation_inclusion_rule": "Mines spawn at passable sites with distance <= max_mine_site_radius (68) from target; trigger when enemy ground unit within trigger_radius (16) of mine; blast deals damage within blast_radius (20) of mine; max mine blast edge from target <= 68 + 20 = 88 <= cursor radius 90",
+      "emp_ticks": 0,
+      "handler": "minefield",
+      "max_mine_site_radius": "68",
+      "mine_count": 24,
+      "trigger_radius": "16",
+      "truthful_desc": "Airdrops a defensive minefield of 24 proximity mines within a 90-radius area. Mines arm after 1s and detonate on enemy ground units."
+    }
+  },
+  "power_schedule_rules": {
+    "airstrike_bombs": "For bombs_per_jet B along line from -line_half_length to +line_half_length: bomb j at offset -L + j*(2*L)/(B-1) for j in range(B) in Fixed math (exact for B=5, L=42 -> offsets -42, -21, 0, +21, +42). Jet k drops bombs at t0_k + b*bomb_interval_ticks for b in range(B).",
+    "missile_impact_tick": "Missile strike impact_tick = cast_tick + launch_delay_ticks + flight_ticks (= cast + 30 + 150 = cast + 180 ticks = 6.0 s total after cast). Blast ring r detonates at impact_tick + ring.delay_ticks.",
+    "periodic_pulses": "For area effect with duration_ticks D and pulse_interval_ticks P (D % P == 0): num_pulses = D // P (exact integer), pulses fire at t0 + (k+1)*P for k in range(num_pulses) (k = 0..num_pulses-1 half-open). Pulses at t0+P, t0+2P, ..., t0+D \u2014 NEVER include an extra pulse at t0+0 AND t0+D (inclusive endpoints would give D/P + 1 pulses). Total damage/heal per target = num_pulses * amount.",
+    "salvo_spawn_ticks": "For salvo of count N with interval_ticks I starting at t0: rocket/shell i spawns at t0 + i*I for i in range(N) (i = 0..N-1 half-open). First at t0, last at t0 + (N-1)*I, span between first and last = (N-1)*I ticks (NOT N*I)."
+  },
+  "power_targeting_rules": {
+    "citation": "GeneralsMD/Code/GameEngine/Source/Common/RTS/ActionManager.cpp:1500-1507,1511-1566,1780-1826,1908-1959",
+    "default_requires_clear_shroud": true,
+    "location_only": true,
+    "paradrop_reject_underwater_enums": [
+      "SPECIAL_PARADROP_AMERICA"
+    ],
+    "shroud_exempt_enums": [
+      "SPECIAL_SPY_SATELLITE"
+    ]
+  },
+  "skirmish_defaults": {
+    "ai_handicap_rules_note": "Difficulty presets map to Easy=0, Normal(Medium)=1, Hard=2 affecting AI gatherer count targets (`ResourceGatherersEasy/Normal/Hard` from AIData SideInfo: Coalition 1/2/3? verify from parsed AIData spec JSON \u2014 use exported exact values) and AI aggression/decision cadence, never changing deterministic math rules.",
+    "default_color": "Color:Random",
+    "default_faction": "Random",
+    "default_slot0": "Human (local player name, default 'Commander')",
+    "default_slot1": "AI Medium (DIFFICULTY_NORMAL) so pressing Start immediately launches a playable 1v1 on a 2-player map",
+    "default_start_pos": "Random (assigned uniquely per active player from 1..num_players via deterministic match seed)",
+    "default_starting_cash": 10000,
+    "default_team": "Team:0 (None)",
+    "other_active_slots_up_to_map_num_players": "Open"
+  },
+  "unit_veterancy": {
+    "cumulative_xp_thresholds": [
+      0,
+      100,
+      250,
+      500
+    ],
+    "description": "Clean, testable unit veterancy so XP chevrons and progression actually work; legacy emitted no IsTrainable/ExperienceValue and no WeaponBonus veterancy bonuses.",
+    "eligible": "Units with a weapon and kind in {infantry, vehicle, aircraft, heli, hero} (excludes dozer/harvester/unarmed). 4 levels per GameCommon.h: LEVEL_REGULAR=0, LEVEL_VETERAN=1, LEVEL_ELITE=2, LEVEL_HEROIC=3.",
+    "kill_xp_value_formula": "max(10, victim_build_cost // 10) (granted to killing unit only when both are combat-XP-eligible enemies)",
+    "weapon_damage_mult_by_level": [
+      "1.0",
+      "1.1",
+      "1.2",
+      "1.3"
+    ]
+  }
+}

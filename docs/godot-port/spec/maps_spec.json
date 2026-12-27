@@ -1,0 +1,617 @@
+{
+  "any_bridge_objects_placed_on_maps": false,
+  "any_nonzero_blend_indices_on_maps": false,
+  "any_nonzero_extra_blend_indices_on_maps": false,
+  "map_count": 9,
+  "map_height_scale": "0.625",
+  "map_xy_factor": "10.0",
+  "maps": [
+    {
+      "border": 10,
+      "crc": 2392854795,
+      "file_size": 303851,
+      "has_player_scripts_chunk": true,
+      "height": 180,
+      "height_max": 113,
+      "height_min": 43,
+      "is_multiplayer": true,
+      "name": "Dustbowl_Valley",
+      "num_objects": 36,
+      "num_players": 2,
+      "num_sides": 5,
+      "num_triggers": 4,
+      "num_waypoint_links": 18,
+      "num_waypoints": 27,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Center1",
+        "Center2",
+        "Flank1",
+        "Flank2"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2"
+      ],
+      "placed_object_counts": {
+        "RockBoulder01": 18,
+        "SupplyDock": 4,
+        "TechOilDerrick": 4,
+        "TreePalm01": 10
+      },
+      "playable_size_cells": [
+        160,
+        160
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start"
+      ],
+      "terrain_classes": [
+        "DesertSand_01",
+        "DesertRock_01",
+        "Dirt_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [],
+      "weather": "NORMAL",
+      "width": 180
+    },
+    {
+      "border": 10,
+      "crc": 3903011222,
+      "file_size": 304526,
+      "has_player_scripts_chunk": true,
+      "height": 180,
+      "height_max": 90,
+      "height_min": 22,
+      "is_multiplayer": true,
+      "name": "Emerald_Crossing",
+      "num_objects": 46,
+      "num_players": 2,
+      "num_sides": 5,
+      "num_triggers": 5,
+      "num_waypoint_links": 18,
+      "num_waypoints": 27,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Center1",
+        "Center2",
+        "Flank1",
+        "Flank2"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2"
+      ],
+      "placed_object_counts": {
+        "RockBoulder01": 6,
+        "SupplyDock": 4,
+        "TechHospital": 2,
+        "TechOilDerrick": 2,
+        "TreeOak01": 22,
+        "TreePine01": 10
+      },
+      "playable_size_cells": [
+        160,
+        160
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start"
+      ],
+      "terrain_classes": [
+        "Grass_01",
+        "Dirt_01",
+        "DesertRock_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [
+        "WaterArea_River"
+      ],
+      "weather": "NORMAL",
+      "width": 180
+    },
+    {
+      "border": 10,
+      "crc": 1347286325,
+      "file_size": 454673,
+      "has_player_scripts_chunk": true,
+      "height": 220,
+      "height_max": 129,
+      "height_min": 41,
+      "is_multiplayer": true,
+      "name": "Frostline_Ridge",
+      "num_objects": 60,
+      "num_players": 4,
+      "num_sides": 5,
+      "num_triggers": 8,
+      "num_waypoint_links": 36,
+      "num_waypoints": 53,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Backdoor3",
+        "Backdoor4",
+        "Center1",
+        "Center2",
+        "Center3",
+        "Center4",
+        "Flank1",
+        "Flank2",
+        "Flank3",
+        "Flank4"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2",
+        "InnerPerimeter3",
+        "OuterPerimeter3",
+        "InnerPerimeter4",
+        "OuterPerimeter4"
+      ],
+      "placed_object_counts": {
+        "RockBoulder01": 16,
+        "SupplyDock": 6,
+        "TechHospital": 2,
+        "TechOilDerrick": 2,
+        "TreePine01": 34
+      },
+      "playable_size_cells": [
+        200,
+        200
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start",
+        "Player_3_Start",
+        "Player_4_Start"
+      ],
+      "terrain_classes": [
+        "Snow_01",
+        "DesertRock_01",
+        "Dirt_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [],
+      "weather": "SNOW",
+      "width": 220
+    },
+    {
+      "border": 10,
+      "crc": 4118494511,
+      "file_size": 452922,
+      "has_player_scripts_chunk": true,
+      "height": 220,
+      "height_max": 40,
+      "height_min": 40,
+      "is_multiplayer": true,
+      "name": "Iron_Metropolis",
+      "num_objects": 32,
+      "num_players": 4,
+      "num_sides": 5,
+      "num_triggers": 8,
+      "num_waypoint_links": 36,
+      "num_waypoints": 53,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Backdoor3",
+        "Backdoor4",
+        "Center1",
+        "Center2",
+        "Center3",
+        "Center4",
+        "Flank1",
+        "Flank2",
+        "Flank3",
+        "Flank4"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2",
+        "InnerPerimeter3",
+        "OuterPerimeter3",
+        "InnerPerimeter4",
+        "OuterPerimeter4"
+      ],
+      "placed_object_counts": {
+        "CivilianBuilding01": 6,
+        "CivilianBuilding02": 5,
+        "CivilianBuilding03": 5,
+        "SupplyDock": 6,
+        "TechArtilleryPlatform": 2,
+        "TechOilDerrick": 2,
+        "TreeOak01": 6
+      },
+      "playable_size_cells": [
+        200,
+        200
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start",
+        "Player_3_Start",
+        "Player_4_Start"
+      ],
+      "terrain_classes": [
+        "UrbanAsphalt_01",
+        "Dirt_01",
+        "Grass_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [],
+      "weather": "NORMAL",
+      "width": 220
+    },
+    {
+      "border": 10,
+      "crc": 1071249414,
+      "file_size": 631980,
+      "has_player_scripts_chunk": true,
+      "height": 260,
+      "height_max": 202,
+      "height_min": 42,
+      "is_multiplayer": true,
+      "name": "Six_Peaks_Basin",
+      "num_objects": 42,
+      "num_players": 6,
+      "num_sides": 5,
+      "num_triggers": 12,
+      "num_waypoint_links": 54,
+      "num_waypoints": 79,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Backdoor3",
+        "Backdoor4",
+        "Backdoor5",
+        "Backdoor6",
+        "Center1",
+        "Center2",
+        "Center3",
+        "Center4",
+        "Center5",
+        "Center6",
+        "Flank1",
+        "Flank2",
+        "Flank3",
+        "Flank4",
+        "Flank5",
+        "Flank6"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2",
+        "InnerPerimeter3",
+        "OuterPerimeter3",
+        "InnerPerimeter4",
+        "OuterPerimeter4",
+        "InnerPerimeter5",
+        "OuterPerimeter5",
+        "InnerPerimeter6",
+        "OuterPerimeter6"
+      ],
+      "placed_object_counts": {
+        "RockBoulder01": 24,
+        "SupplyDock": 9,
+        "TechArtilleryPlatform": 1,
+        "TechOilDerrick": 2,
+        "TreePalm01": 6
+      },
+      "playable_size_cells": [
+        240,
+        240
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start",
+        "Player_3_Start",
+        "Player_4_Start",
+        "Player_5_Start",
+        "Player_6_Start"
+      ],
+      "terrain_classes": [
+        "DesertSand_01",
+        "DesertRock_01",
+        "Dirt_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [],
+      "weather": "NORMAL",
+      "width": 260
+    },
+    {
+      "border": 10,
+      "crc": 523010306,
+      "file_size": 188741,
+      "has_player_scripts_chunk": true,
+      "height": 140,
+      "height_max": 112,
+      "height_min": 41,
+      "is_multiplayer": false,
+      "name": "ShellMapLiberatedCommander",
+      "num_objects": 57,
+      "num_players": 2,
+      "num_sides": 5,
+      "num_triggers": 4,
+      "num_waypoint_links": 18,
+      "num_waypoints": 27,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Center1",
+        "Center2",
+        "Flank1",
+        "Flank2"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2"
+      ],
+      "placed_object_counts": {
+        "CivilianBuilding01": 1,
+        "CivilianBuilding02": 1,
+        "CoalitionArmorFoundry": 1,
+        "CoalitionAssaultTrooper": 2,
+        "CoalitionBarracks": 1,
+        "CoalitionCommandHQ": 1,
+        "CoalitionDualTank": 1,
+        "CoalitionFusionGen": 1,
+        "CoalitionGunship": 1,
+        "CoalitionMBT": 2,
+        "CoalitionReconBuggy": 1,
+        "CoalitionSAMBattery": 2,
+        "LiberatedCommanderBeacon": 2,
+        "RockBoulder01": 20,
+        "SupplyDock": 2,
+        "SyndicateAutocannonTurret": 2,
+        "SyndicateCommandCitadel": 1,
+        "SyndicateFlameTank": 1,
+        "SyndicateHowitzer": 1,
+        "SyndicateMBT": 2,
+        "SyndicateMammoth": 1,
+        "SyndicateReactorCore": 1,
+        "SyndicateShockTrooper": 2,
+        "SyndicateVehiclePlant": 1,
+        "TechArtilleryPlatform": 1,
+        "TechHospital": 1,
+        "TreePalm01": 4
+      },
+      "playable_size_cells": [
+        120,
+        120
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start"
+      ],
+      "terrain_classes": [
+        "DesertSand_01",
+        "DesertRock_01",
+        "UrbanAsphalt_01"
+      ],
+      "time_of_day": 3,
+      "water_polygon_triggers": [],
+      "weather": "NORMAL",
+      "width": 140
+    },
+    {
+      "border": 10,
+      "crc": 472120570,
+      "file_size": 303949,
+      "has_player_scripts_chunk": true,
+      "height": 180,
+      "height_max": 113,
+      "height_min": 43,
+      "is_multiplayer": false,
+      "name": "Campaign_USA",
+      "num_objects": 40,
+      "num_players": 2,
+      "num_sides": 4,
+      "num_triggers": 4,
+      "num_waypoint_links": 18,
+      "num_waypoints": 27,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Center1",
+        "Center2",
+        "Flank1",
+        "Flank2"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2"
+      ],
+      "placed_object_counts": {
+        "CoalitionCommandHQ": 1,
+        "CoalitionDozer": 1,
+        "RockBoulder01": 18,
+        "SupplyDock": 4,
+        "SyndicateCommandCitadel": 1,
+        "SyndicateDozer": 1,
+        "TechOilDerrick": 4,
+        "TreePalm01": 10
+      },
+      "playable_size_cells": [
+        160,
+        160
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start"
+      ],
+      "terrain_classes": [
+        "DesertSand_01",
+        "DesertRock_01",
+        "Dirt_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [],
+      "weather": "NORMAL",
+      "width": 180
+    },
+    {
+      "border": 10,
+      "crc": 477096285,
+      "file_size": 304621,
+      "has_player_scripts_chunk": true,
+      "height": 180,
+      "height_max": 90,
+      "height_min": 22,
+      "is_multiplayer": false,
+      "name": "Campaign_China",
+      "num_objects": 50,
+      "num_players": 2,
+      "num_sides": 4,
+      "num_triggers": 5,
+      "num_waypoint_links": 18,
+      "num_waypoints": 27,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Center1",
+        "Center2",
+        "Flank1",
+        "Flank2"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2"
+      ],
+      "placed_object_counts": {
+        "InsurgentCommand": 1,
+        "InsurgentWorker": 1,
+        "RockBoulder01": 6,
+        "SupplyDock": 4,
+        "SyndicateCommandCitadel": 1,
+        "SyndicateDozer": 1,
+        "TechHospital": 2,
+        "TechOilDerrick": 2,
+        "TreeOak01": 22,
+        "TreePine01": 10
+      },
+      "playable_size_cells": [
+        160,
+        160
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start"
+      ],
+      "terrain_classes": [
+        "Grass_01",
+        "Dirt_01",
+        "DesertRock_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [
+        "WaterArea_River"
+      ],
+      "weather": "NORMAL",
+      "width": 180
+    },
+    {
+      "border": 10,
+      "crc": 1731281384,
+      "file_size": 632070,
+      "has_player_scripts_chunk": true,
+      "height": 260,
+      "height_max": 202,
+      "height_min": 42,
+      "is_multiplayer": false,
+      "name": "Campaign_GLA",
+      "num_objects": 46,
+      "num_players": 2,
+      "num_sides": 4,
+      "num_triggers": 12,
+      "num_waypoint_links": 54,
+      "num_waypoints": 79,
+      "path_labels": [
+        "Backdoor1",
+        "Backdoor2",
+        "Backdoor3",
+        "Backdoor4",
+        "Backdoor5",
+        "Backdoor6",
+        "Center1",
+        "Center2",
+        "Center3",
+        "Center4",
+        "Center5",
+        "Center6",
+        "Flank1",
+        "Flank2",
+        "Flank3",
+        "Flank4",
+        "Flank5",
+        "Flank6"
+      ],
+      "perimeter_triggers": [
+        "InnerPerimeter1",
+        "OuterPerimeter1",
+        "InnerPerimeter2",
+        "OuterPerimeter2",
+        "InnerPerimeter3",
+        "OuterPerimeter3",
+        "InnerPerimeter4",
+        "OuterPerimeter4",
+        "InnerPerimeter5",
+        "OuterPerimeter5",
+        "InnerPerimeter6",
+        "OuterPerimeter6"
+      ],
+      "placed_object_counts": {
+        "CoalitionCommandHQ": 1,
+        "CoalitionDozer": 1,
+        "InsurgentCommand": 1,
+        "InsurgentWorker": 1,
+        "RockBoulder01": 24,
+        "SupplyDock": 9,
+        "TechArtilleryPlatform": 1,
+        "TechOilDerrick": 2,
+        "TreePalm01": 6
+      },
+      "playable_size_cells": [
+        240,
+        240
+      ],
+      "start_waypoints": [
+        "Player_1_Start",
+        "Player_2_Start",
+        "Player_3_Start",
+        "Player_4_Start",
+        "Player_5_Start",
+        "Player_6_Start"
+      ],
+      "terrain_classes": [
+        "DesertSand_01",
+        "DesertRock_01",
+        "Dirt_01"
+      ],
+      "time_of_day": 2,
+      "water_polygon_triggers": [],
+      "weather": "NORMAL",
+      "width": 260
+    }
+  ]
+}
