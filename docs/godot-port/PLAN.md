@@ -875,8 +875,10 @@ Authored and adversarially reviewed in **Phase 0** (reviewed by 2 spec-review su
 
 Modeled on Bun's 3-file trial run. Executed at the **start of Phase 1** (after Phase 0 delivers skeleton, spec tables, `review_guard.py`, and machine gate harness), strictly serial, using 1 implementer + 2 blind reviewers (`deepseek-v4.1-flash`) + 1 fixer on each:
 
-1. **`INC-C1` — `lc-math` fixed-point `Fixed` & `Angle` core:**
-   - Exercises Bun's negative-number truncation trap directly: negative Q16.16 multiplication/division rounding, values near `i32::MIN/MAX`, `isqrt` of 0/1/max, `u16` angle wrap (`65535 + 2 → 1`, `0 - 1 → 65535`), trig LUT boundary at quadrant edges. Locked Python-generated golden table of integer test vectors.
+1. **`INC-C1` — `lc-math` spatial vectors, integer `isqrt`/length, and trig LUT (`Fixed`/`Angle` already landed in Phase 0 `INC-P0-A`):**
+   - Scope note: Q16.16 `Fixed` and u16 `Angle` primitives were implemented and passed multi-round adversarial review in Phase 0 (`INC-P0-A`), so the Phase 1 canary exercises the next `lc-math` layer on top of them rather than re-implementing them.
+   - Scope: `FixedVec2`/`FixedVec3` fixed-point vectors (`dot`, `cross`, `len`, `dist_2d` with `i64`/`i128` squared intermediates per `PORTING.md` §2 rule 3 — never `Fixed` squared distances), exact integer `isqrt(u64)`/`isqrt_u128` floor square root (`0`, `1`, `2`, perfect squares ±1, `u64::MAX`), and binary-angle `sin`/`cos` quarter-wave LUT + fixed-point `atan2` approximation.
+   - Exercises Bun's negative-number truncation trap and boundary math: negative Q16.16 mul/div rounding, values near `i32::MIN/MAX` saturation, `isqrt` boundary off-by-one, `u16` angle quadrant wrap (`16384`, `32768`, `49152`, `65535 → 0`) and `atan2` octant edges including `(0, 0)`, negative axes, and `i32::MIN`. Locked Python-generated golden integer vector tables committed as read-only oracles before implementation.
 2. **`INC-C2` — TGA → PNG exporter + MappedImage `.data` slice (Python):**
    - Exercises binary endianness, 24/32-bpp BGR(A) channel order, bottom-up origin flag handling, byte-exact pixel parity against `tga_writer.load_tga` reader, deterministic byte-identical outputs across two runs, and Python `unittest` oracle outside Rust. Reviewer B4 checks headers, bit depths, row strides, zlib stream correctness.
 3. **`INC-C3` — `lc-sim` armor matrix & damage/health resolution slice:**
