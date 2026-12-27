@@ -804,17 +804,26 @@ void initSinglePlayer()
 void displayChallengeWinLoss( const Image *imageGeneral, const UnicodeString strHeader, const UnicodeString strRemarks )
 {
 	// format the display for challenge mode win/loss
-	backdrop->winHide(TRUE);
-	gadgetParent->winHide(TRUE);
-	challengeWinLossText->winHide(FALSE);
-	challengeRemarks->winHide(FALSE);
-	challengePortrait->winHide(FALSE);
-	parent->winSetEnabledImage(0, TheMappedImageCollection->findImageByName("GeneralsChallengeWinLoss"));
+	if (backdrop)
+		backdrop->winHide(TRUE);
+	if (gadgetParent)
+		gadgetParent->winHide(TRUE);
+	if (challengeWinLossText)
+		challengeWinLossText->winHide(FALSE);
+	if (challengeRemarks)
+		challengeRemarks->winHide(FALSE);
+	if (challengePortrait)
+		challengePortrait->winHide(FALSE);
+	if (parent)
+		parent->winSetEnabledImage(0, TheMappedImageCollection->findImageByName("GeneralsChallengeWinLoss"));
 
 	// display the defeated enemy general
-	challengePortrait->winSetEnabledImage(0, imageGeneral);
-	GadgetStaticTextSetText(challengeWinLossText, strHeader);
-	GadgetStaticTextSetText(challengeRemarks, strRemarks);
+	if (challengePortrait)
+		challengePortrait->winSetEnabledImage(0, imageGeneral);
+	if (challengeWinLossText)
+		GadgetStaticTextSetText(challengeWinLossText, strHeader);
+	if (challengeRemarks)
+		GadgetStaticTextSetText(challengeRemarks, strRemarks);
 }
 
 void finishSinglePlayerInit()
@@ -1601,7 +1610,7 @@ winName.format("ScoreScreen.wnd:StaticTextScore%d", pos);
 //		win->winHide(TRUE);
 //
 	const PlayerTemplate *fact = player->getPlayerTemplate();
-	if(fact != nullptr)
+	if(fact != nullptr && win != nullptr)
 	{
 		win->winSetEnabledImage(0, fact->getSideIconImage());
 	}
@@ -2057,7 +2066,7 @@ void grabMultiPlayerInfo()
 	if (localPlayer)
 	{
 		const Image *image = TheMappedImageCollection->findImageByName("MutiPlayer_ScoreScreen");
-		if(image)
+		if(image && parent != nullptr)
 		{
 			parent->winSetEnabledImage(0, image);
 			parent->winSetStatus(parent->winGetStatus() | WIN_STATUS_IMAGE );
@@ -2140,7 +2149,7 @@ void grabSinglePlayerInfo()
 		if(fact != nullptr)
 		{
 			const Image *image = TheMappedImageCollection->findImageByName(ThePlayerList->getLocalPlayer()->getPlayerTemplate()->getScoreScreen());
-			if(image)
+			if(image && parent != nullptr)
 			{
 				parent->winSetEnabledImage(0, image);
 				parent->winSetStatus(parent->winGetStatus() | WIN_STATUS_IMAGE );
@@ -2402,9 +2411,10 @@ winName.format("ScoreScreen.wnd:StaticTextScore%d", i);
 	winName.format("ScoreScreen.wnd:GameWindowWinner%d", i);
 	win =  TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey( winName ) );
 	DEBUG_ASSERTCRASH(win,("Could not find window %s on the score screen", winName.str()));
-	win->winHide(FALSE);
+	if (win)
+		win->winHide(FALSE);
 	const PlayerTemplate *fact = player->getPlayerTemplate();
-	if(fact != nullptr)
+	if(fact != nullptr && win != nullptr)
 	{
 		win->winSetEnabledImage(0, fact->getSideIconImage());
 	}
@@ -2556,7 +2566,7 @@ winName.format("ScoreScreen.wnd:StaticTextScore%d", pos);
 	winName.format("ScoreScreen.wnd:GameWindowWinner%d", pos);
 	win =  TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey( winName ) );
 	DEBUG_ASSERTCRASH(win,("Could not find window %s on the score screen", winName.str()));
-	if(sg->m_sideImage)
+	if(sg->m_sideImage && win != nullptr)
 	{
 		win->winHide(FALSE);
 		win->winSetEnabledImage(0, sg->m_sideImage);

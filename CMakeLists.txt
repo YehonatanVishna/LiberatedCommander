@@ -37,6 +37,15 @@ include(cmake/config-vcpkg.cmake)
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)
 
+# Normalize embedded source paths so builds from different checkout paths
+# (e.g. local @pwd vs Flatpak /run/build/...) produce reproducible binaries.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(
+        "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=."
+        "-ffile-prefix-map=${CMAKE_BINARY_DIR}=."
+    )
+endif()
+
 # This file handles extra settings wanted/needed for different compilers.
 include(cmake/compilers.cmake)
 

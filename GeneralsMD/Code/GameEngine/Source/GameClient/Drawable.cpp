@@ -3652,7 +3652,7 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 		UnicodeString buffer;
 
 
-		buffer.format( TheGameText->fetch("CONTROLBAR:UnderConstructionDesc"), obj->getConstructionPercent());
+		buffer.format( TheGameText->fetch("CONTROLBAR:UnderConstructionDesc"), (Int)obj->getConstructionPercent());
 		m_constructDisplayString->setText( buffer );
 
 		// record this percent as our last displayed so we don't un-necessarily rebuild the string

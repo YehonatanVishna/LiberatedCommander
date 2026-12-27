@@ -3290,6 +3290,11 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 	AsciiString layoutName, tempName, windowName, parentName;
 	layoutName = pt->getSpecialPowerShortcutWinName();
 	m_specialPowerLayout = TheWindowManager->winCreateLayout(layoutName);
+	if (!m_specialPowerLayout)
+	{
+		m_currentlyUsedSpecialPowersButtons = 0;
+		return;
+	}
 	m_specialPowerLayout->hide(TRUE);
 
 	tempName = layoutName;
@@ -3330,6 +3335,7 @@ void ControlBar::populateSpecialPowerShortcut( Player *player)
 	Int i;
 	if(!player || !player->getPlayerTemplate() ||
 			!player->isLocalPlayer() || m_currentlyUsedSpecialPowersButtons == 0 ||
+			!m_specialPowerShortcutParent ||
 			m_specialPowerShortcutButtons == nullptr || m_specialPowerShortcutButtonParents == nullptr)
 		return;
 	for( i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; ++i )

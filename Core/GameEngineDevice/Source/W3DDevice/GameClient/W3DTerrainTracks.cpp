@@ -703,6 +703,13 @@ void TerrainTracksRenderObjClassSystem::shutdown()
 {
 	TerrainTracksRenderObjClass *nextMod,*mod;
 
+	// Release DX8 resources first, while the WW3D device and memory pools are
+	// still valid.  Releasing them last used to free the vertex buffer after
+	// the pools had already been torn down during shutdown.
+	REF_PTR_RELEASE(m_vertexBuffer);
+	REF_PTR_RELEASE(m_indexBuffer);
+	REF_PTR_RELEASE(m_vertexMaterialClass);
+
 	//release unbound tracks that may still be fading out
 	mod=m_usedModules;
 
@@ -729,10 +736,6 @@ void TerrainTracksRenderObjClassSystem::shutdown()
 		m_freeModules = nextMod;
 
 	}
-
-	REF_PTR_RELEASE(m_indexBuffer);
-	REF_PTR_RELEASE(m_vertexMaterialClass);
-	REF_PTR_RELEASE(m_vertexBuffer);
 
 }
 

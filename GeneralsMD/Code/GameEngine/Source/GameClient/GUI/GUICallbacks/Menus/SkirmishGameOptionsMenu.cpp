@@ -341,6 +341,27 @@ void SkirmishPreferences::setStartingCash( const Money & startingCash )
 
 
 
+// Escape only '_' (the QuotedPrintable magic character) so the stored map
+// path remains readable (including its ".map" extension) while still decoding
+// correctly through QuotedPrintableToAsciiString().
+static AsciiString EncodeSkirmishPreferenceString( const AsciiString &value )
+{
+	AsciiString out;
+	const char *s = value.str();
+	while (s && *s)
+	{
+		if (*s == '_')
+			out.concat("_5F");
+		else
+		{
+			char ch[2] = { *s, 0 };
+			out.concat(ch);
+		}
+		++s;
+	}
+	return out;
+}
+
 Bool SkirmishPreferences::write()
 {
 	if (!TheSkirmishGameInfo)
@@ -354,7 +375,7 @@ Bool SkirmishPreferences::write()
 	tmp.format("%d", TheSkirmishGameInfo->getConstSlot(0)->getPlayerTemplate());
 	(*this)["PlayerTemplate"] = tmp;
 
-	(*this)["Map"] = AsciiStringToQuotedPrintable(TheSkirmishGameInfo->getMap());
+	(*this)["Map"] = EncodeSkirmishPreferenceString(TheSkirmishGameInfo->getMap());
 
 	(*this)["UserName"] = UnicodeStringToQuotedPrintable(TheSkirmishGameInfo->getConstSlot(0)->getName());
 
@@ -1071,13 +1092,11 @@ void InitSkirmishGameGadgets()
 	{
 		AsciiString tmpString;
 		tmpString.format("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer%d", i);
-		if(i != 0)
-    {
-      comboBoxPlayerID[i] = TheNameKeyGenerator->nameToKey( tmpString );
-		  comboBoxPlayer[i] = TheWindowManager->winGetWindowFromId( parentSkirmishGameOptions, comboBoxPlayerID[i] );
-		  GadgetComboBoxReset(comboBoxPlayer[i]);
-		  //GadgetComboBoxGetEditBox(comboBoxPlayer[i])->winSetTooltipFunc(playerTooltip);
-    }
+		comboBoxPlayerID[i] = TheNameKeyGenerator->nameToKey( tmpString );
+		comboBoxPlayer[i] = TheWindowManager->winGetWindowFromId( parentSkirmishGameOptions, comboBoxPlayerID[i] );
+		DEBUG_ASSERTCRASH(comboBoxPlayer[i], ("Could not find the comboBoxPlayer[%d]",i ));
+		if( comboBoxPlayer[i] )
+			GadgetComboBoxReset(comboBoxPlayer[i]);
 		Color white = GameMakeColor( 255, 255, 255, 255 );
 
 		if( i == 0 )
@@ -1086,7 +1105,7 @@ void InitSkirmishGameGadgets()
 			//GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch( "GUI:Start" ), white);
 			//GadgetComboBoxSetSelectedPos(comboBoxPlayer[i],0);
 		}
-		else
+		else if( comboBoxPlayer[i] )
 		{
       GadgetComboBoxAddEntry(comboBoxPlayer[i],TheGameText->fetch("GUI:Open"),white);  // leave this first
       GadgetComboBoxSetItemData(comboBoxPlayer[i], 0, (void *)SLOT_OPEN);
@@ -1147,6 +1166,39 @@ void InitSkirmishGameGadgets()
 	populateSkirmishBattleHonors();
 }
 
+// PopulateColorComboBox labels the -1 (random) color entry with the placeholder
+// GUI:??? text. Replace that entry with the localized Color:Random string so
+// the skirmish color pickers show a readable name instead of "?".
+static void localizeSkirmishColorComboBoxes()
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		GameWindow *combo = comboBoxColor[i];
+		if (!combo)
+			continue;
+
+		GameWindow *listBox = GadgetComboBoxGetListBox(combo);
+		if (!listBox || GadgetComboBoxGetLength(combo) <= 0)
+			continue;
+
+		if ((Int)(intptr_t)GadgetComboBoxGetItemData(combo, 0) != -1)
+			continue;
+
+		Int selected = -1;
+		GadgetComboBoxGetSelectedPos(combo, &selected);
+
+		Color color = 0;
+		UnicodeString currentText = GadgetListBoxGetTextAndColor(listBox, &color, 0, 0);
+		if (currentText != TheGameText->fetch("GUI:???"))
+			continue;
+
+		GadgetListBoxAddEntryText(listBox, TheGameText->fetch("Color:Random"), color, 0, 0, TRUE);
+
+		if (selected >= 0)
+			GadgetComboBoxSetSelectedPos(combo, selected, TRUE);
+	}
+}
+
 void skirmishUpdateSlotList()
 {
   if(doUpdateSlotList)
@@ -1164,6 +1216,7 @@ void skirmishUpdateSlotList()
     UpdateSlotList( TheSkirmishGameInfo, comboBoxPlayer,
 										comboBoxColor, comboBoxPlayerTemplate,
 									  comboBoxTeam, nullptr, buttonStart, buttonMapStartPosition );
+		localizeSkirmishColorComboBoxes();
 		updateMapStartSpots(TheSkirmishGameInfo, buttonMapStartPosition, FALSE);
     doUpdateSlotList = TRUE;
   }

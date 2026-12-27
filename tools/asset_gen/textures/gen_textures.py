@@ -935,6 +935,21 @@ def build_ui_sprites() -> List[Tuple[str, ImageRGBA]]:
     add("Helpbox-middle", _bevel_rect(32, 16, (14, 20, 30, 238), (14, 20, 30, 238), (14, 20, 30, 238)))
     add("Helpbox-bottom", _bevel_rect(32, 8, (14, 20, 30, 238), (14, 20, 30, 238), amber))
 
+    # Control bar backdrop (used by ControlBarScheme ImagePart for all sides)
+    cb_bg = Image.new("RGBA", (128, 64), (14, 19, 28, 236))
+    cbdr = ImageDraw.Draw(cb_bg)
+    for y in range(64):
+        t = y / 63.0
+        col = lerp_color((30, 42, 60), (12, 17, 26), t)
+        cbdr.line((0, y, 127, y), fill=col + (236,))
+    cbdr.line((0, 0, 127, 0), fill=(229, 169, 60, 220), width=2)
+    cbdr.line((0, 1, 127, 1), fill=(255, 224, 132, 120), width=1)
+    for x in range(0, 128, 16):
+        cbdr.line((x, 4, x, 63), fill=(52, 70, 94, 90), width=1)
+    for y in (20, 40, 63):
+        cbdr.line((0, y, 127, y), fill=(52, 70, 94, 110), width=1)
+    add("CB_Backdrop", pil_to_rgba(cb_bg))
+
     # MainMenuPulse, Cameo_push, Cameo_hilited
     pulse = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     pdr = ImageDraw.Draw(pulse)

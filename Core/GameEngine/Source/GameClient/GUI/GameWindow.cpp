@@ -1580,6 +1580,9 @@ void GameWinDefaultDraw( GameWindow *window, WinInstanceData *instData )
 //=============================================================================
 Int GameWindow::winSetEnabledImage( Int index, const Image *image )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1601,6 +1604,9 @@ Int GameWindow::winSetEnabledImage( Int index, const Image *image )
 //=============================================================================
 Int GameWindow::winSetEnabledColor( Int index, Color color )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1622,6 +1628,9 @@ Int GameWindow::winSetEnabledColor( Int index, Color color )
 //=============================================================================
 Int GameWindow::winSetEnabledBorderColor( Int index, Color color )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1643,6 +1652,9 @@ Int GameWindow::winSetEnabledBorderColor( Int index, Color color )
 //=============================================================================
 Int GameWindow::winSetDisabledImage( Int index, const Image *image )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1664,6 +1676,9 @@ Int GameWindow::winSetDisabledImage( Int index, const Image *image )
 //=============================================================================
 Int GameWindow::winSetDisabledColor( Int index, Color color )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1685,6 +1700,9 @@ Int GameWindow::winSetDisabledColor( Int index, Color color )
 //=============================================================================
 Int GameWindow::winSetDisabledBorderColor( Int index, Color color )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1706,6 +1724,9 @@ Int GameWindow::winSetDisabledBorderColor( Int index, Color color )
 //=============================================================================
 Int GameWindow::winSetHiliteImage( Int index, const Image *image )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1727,6 +1748,9 @@ Int GameWindow::winSetHiliteImage( Int index, const Image *image )
 //=============================================================================
 Int GameWindow::winSetHiliteColor( Int index, Color color )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )
@@ -1748,6 +1772,9 @@ Int GameWindow::winSetHiliteColor( Int index, Color color )
 //=============================================================================
 Int GameWindow::winSetHiliteBorderColor( Int index, Color color )
 {
+	if( this == nullptr )
+		return WIN_ERR_INVALID_WINDOW;
+
 
 	// sanity
 	if( index < 0 || index >= MAX_DRAW_DATA )

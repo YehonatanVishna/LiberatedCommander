@@ -78,7 +78,7 @@ def _player_template() -> str:
             f"  PurchaseScienceCommandSetRank3 = CS_{tag}ScienceRank3\n"
             f"  PurchaseScienceCommandSetRank8 = CS_{tag}ScienceRank8\n"
             f"  SpecialPowerShortcutCommandSet = CS_{tag}Shortcut\n"
-            f"  SpecialPowerShortcutWinName = ControlBarParent\n"
+            f"  SpecialPowerShortcutWinName = ControlBarShortcut.wnd\n"
             f"  SpecialPowerShortcutButtonCount = 6\n"
             f"  ScoreScreenImage = {f['score_image']}\n"
             f"  LoadScreenImage = {f['load_image']}\n"
@@ -87,6 +87,9 @@ def _player_template() -> str:
             f"  EnabledImage = {f['emblem_image']}\n"
             f"  SideIconImage = {f['emblem_image']}\n"
             f"  GeneralImage = {f['portrait_image']}\n"
+            f"  MedallionRegular = {f['emblem_image']}\n"
+            f"  MedallionHilite = {f['emblem_image']}\n"
+            f"  MedallionSelect = {f['emblem_image']}\n"
             f"  BeaconName = {f['beacon']}\n"
             f"End\n\n"
         )
@@ -127,7 +130,7 @@ def _object_default() -> str:
 
 
 def _render_building(b: roster.BuildingDef) -> str:
-    kind_of = ["PRELOAD", "SELECTABLE", "STRUCTURE", "IMMOBILE", "CAN_CAST_REFLECTIONS"]
+    kind_of = ["PRELOAD", "SELECTABLE", "STRUCTURE", "IMMOBILE", "CAN_CAST_REFLECTIONS", "MP_COUNT_FOR_VICTORY", "SCORE", "SCORE_DESTROY"]
     if b.role == "hq":
         kind_of.extend(["COMMANDCENTER", "CAPTURABLE", "REBUILD_HOLE"])
     elif b.role == "power":

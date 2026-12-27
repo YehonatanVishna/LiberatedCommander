@@ -245,19 +245,43 @@ static int do_drag(HWND hwnd, int x1, int y1, int x2, int y2) {
     return 0;
 }
 
+static void send_vk(HWND hwnd, unsigned int vk, int keyup) {
+    (void)hwnd;
+    INPUT in;
+    ZeroMemory(&in, sizeof(in));
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = (WORD)(vk & 0xFF);
+    in.ki.wScan = (WORD)MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
+    in.ki.dwFlags = keyup ? KEYEVENTF_KEYUP : 0;
+    SendInput(1, &in, sizeof(in));
+}
+
 static int do_key(HWND hwnd, unsigned int vk) {
-    UINT sc = MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
-    LPARAM down_lp = (LPARAM)(1u | (sc << 16));
-    LPARAM up_lp = (LPARAM)(1u | (sc << 16) | (1u << 30) | (1u << 31));
-    PostMessageA(hwnd, WM_KEYDOWN, (WPARAM)vk, down_lp);
-    Sleep(50);
-    PostMessageA(hwnd, WM_KEYUP, (WPARAM)vk, up_lp);
+    focus_window(hwnd);
+    Sleep(80);
+    send_vk(hwnd, vk, 0);
+    Sleep(60);
+    send_vk(hwnd, vk, 1);
+    Sleep(40);
     return 0;
 }
 
 static int do_text(HWND hwnd, const char *text) {
+    focus_window(hwnd);
+    Sleep(80);
     for (const char *p = text; *p; ++p) {
-        PostMessageA(hwnd, WM_CHAR, (WPARAM)(unsigned char)*p, 1);
+        unsigned char ch = (unsigned char)*p;
+        SHORT vks = VkKeyScanA(ch);
+        if (vks == -1) {
+            continue;
+        }
+        BYTE vk = (BYTE)(vks & 0xFF);
+        BYTE shift = (vks & 0x100) ? 1 : 0;
+        if (shift) send_vk(hwnd, VK_SHIFT, 0);
+        send_vk(hwnd, vk, 0);
+        Sleep(25);
+        send_vk(hwnd, vk, 1);
+        if (shift) send_vk(hwnd, VK_SHIFT, 1);
         Sleep(25);
     }
     return 0;

@@ -145,25 +145,28 @@ void setEnabledButtons()
 	for (Int i = 0; i < NUM_GENERALS; i++)
 	{
 		const GeneralPersona* generals = TheChallengeGenerals->getChallengeGenerals();
-		buttonGeneralPosition[i]->winEnable(generals[i].isStartingEnabled());
-		buttonGeneralPosition[i]->winHide(! generals[i].isStartingEnabled());
+		GameWindow *generalButton = buttonGeneralPosition[i];
+		if (!generalButton)
+			continue;
+		generalButton->winEnable(generals[i].isStartingEnabled());
+		generalButton->winHide(! generals[i].isStartingEnabled());
 
 		Int templateNum = ThePlayerTemplateStore->getTemplateNumByName(generals[i].getPlayerTemplateName());
 		const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
 		if (playerTemplate)
 		{
 			const Image *enabledImage = TheMappedImageCollection->findImageByName( playerTemplate->getMedallionNormal() );
-			GadgetCheckBoxSetEnabledImage( buttonGeneralPosition[i], enabledImage );
+			GadgetCheckBoxSetEnabledImage( generalButton, enabledImage );
 			if (enabledImage)
 				// image size keeps changing, so it'll drive the window size directly
-				buttonGeneralPosition[i]->winSetSize( enabledImage->getImageWidth(), enabledImage->getImageWidth() );
+				generalButton->winSetSize( enabledImage->getImageWidth(), enabledImage->getImageWidth() );
 
 			const Image *selectedImage = TheMappedImageCollection->findImageByName( playerTemplate->getMedallionSelected() );
-			GadgetCheckBoxSetHiliteUncheckedBoxImage( buttonGeneralPosition[i], selectedImage);
-			GadgetCheckBoxSetDisabledUncheckedBoxImage( buttonGeneralPosition[i], selectedImage);
+			GadgetCheckBoxSetHiliteUncheckedBoxImage( generalButton, selectedImage);
+			GadgetCheckBoxSetDisabledUncheckedBoxImage( generalButton, selectedImage);
 
 			const Image *hilitedImage = TheMappedImageCollection->findImageByName( playerTemplate->getMedallionHilite() );
-			GadgetCheckBoxSetHiliteImage( buttonGeneralPosition[i], hilitedImage);
+			GadgetCheckBoxSetHiliteImage( generalButton, hilitedImage);
 		}
 	}
 }
@@ -202,12 +205,16 @@ void setGeneralBio( Int buttonIndex )
 
 	// this is hidden until the a bio is set
 	// @todo: use a fancy transition
-	bioParent->winHide(FALSE);
+	if (bioParent)
+		bioParent->winHide(FALSE);
 
 	const GeneralPersona* generals = TheChallengeGenerals->getChallengeGenerals();
 	const Image *image = generals[buttonIndex].getBioPortraitSmall();
-	bioPortrait->winSetEnabledImage( 0, image );
-	bioPortrait->winSetStatus( WIN_STATUS_IMAGE );
+	if (bioPortrait)
+	{
+		bioPortrait->winSetEnabledImage( 0, image );
+		bioPortrait->winSetStatus( WIN_STATUS_IMAGE );
+	}
 
 	bioTextPosition = 0;
 	bioLine1 = TheGameText->fetch(generals[buttonIndex].getBioName());
@@ -217,10 +224,14 @@ void setGeneralBio( Int buttonIndex )
 	bioTotalLength = bioLine1.getLength() + bioLine2.getLength() + bioLine3.getLength() + bioLine4.getLength();
 
 	// clear the bio readout text, because updateBio likes it that way
-	GadgetStaticTextSetText(bioLine1Entry, UnicodeString::TheEmptyString);
-	GadgetStaticTextSetText(bioLine2Entry, UnicodeString::TheEmptyString);
-	GadgetStaticTextSetText(bioLine3Entry, UnicodeString::TheEmptyString);
-	GadgetStaticTextSetText(bioLine4Entry, UnicodeString::TheEmptyString);
+	if (bioLine1Entry)
+		GadgetStaticTextSetText(bioLine1Entry, UnicodeString::TheEmptyString);
+	if (bioLine2Entry)
+		GadgetStaticTextSetText(bioLine2Entry, UnicodeString::TheEmptyString);
+	if (bioLine3Entry)
+		GadgetStaticTextSetText(bioLine3Entry, UnicodeString::TheEmptyString);
+	if (bioLine4Entry)
+		GadgetStaticTextSetText(bioLine4Entry, UnicodeString::TheEmptyString);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -238,7 +249,7 @@ void updateButtonSequence(Int stepsPerUpdate)
 	{
 		// selected look
 		Int pos = buttonSequenceStep;
-		if (pos < NUM_GENERALS && !buttonGeneralPosition[pos]->winIsHidden())
+		if (pos < NUM_GENERALS && buttonGeneralPosition[pos] && !buttonGeneralPosition[pos]->winIsHidden())
 		{
 			Int templateNum = ThePlayerTemplateStore->getTemplateNumByName(generals[pos].getPlayerTemplateName());
 			const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
@@ -247,7 +258,7 @@ void updateButtonSequence(Int stepsPerUpdate)
 		}
 
 		// mouseover look
-		if (--pos > 0 && pos < NUM_GENERALS && !buttonGeneralPosition[pos]->winIsHidden())
+		if (--pos > 0 && pos < NUM_GENERALS && buttonGeneralPosition[pos] && !buttonGeneralPosition[pos]->winIsHidden())
 		{
 			Int templateNum = ThePlayerTemplateStore->getTemplateNumByName(generals[pos].getPlayerTemplateName());
 			const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
@@ -256,7 +267,7 @@ void updateButtonSequence(Int stepsPerUpdate)
 		}
 
 		// regular look
-		if (--pos > 0 && pos < NUM_GENERALS && !buttonGeneralPosition[pos]->winIsHidden())
+		if (--pos > 0 && pos < NUM_GENERALS && buttonGeneralPosition[pos] && !buttonGeneralPosition[pos]->winIsHidden())
 		{
 			Int templateNum = ThePlayerTemplateStore->getTemplateNumByName(generals[pos].getPlayerTemplateName());
 			const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
@@ -311,7 +322,8 @@ Bool updateBio(Int frames)
 			}
 
 			text.concat(wChar);
-			GadgetStaticTextSetText(window, text);
+			if (window)
+				GadgetStaticTextSetText(window, text);
 			bioTextPosition++;
 			ret = TRUE;
 		}
@@ -368,12 +380,15 @@ void ChallengeMenuInit( WindowLayout *layout, void *userData )
 		DEBUG_ASSERTCRASH(buttonGeneralPosition[i], ("Could not find the ButtonGeneralPosition[%d]",i ));
 
 		// start all buttons hidden, then expose them later if there is a general for this spot
-		buttonGeneralPosition[i]->winHide( TRUE );
+		if (buttonGeneralPosition[i])
+			buttonGeneralPosition[i]->winHide( TRUE );
 	}
 
 	// set defaults
-	bioParent->winHide(TRUE);
-	buttonPlay->winHide(TRUE);
+	if (bioParent)
+		bioParent->winHide(TRUE);
+	if (buttonPlay)
+		buttonPlay->winHide(TRUE);
 	isAutoSelecting = FALSE;
 	buttonSequenceStep = 0;
 	setEnabledButtons();
@@ -508,7 +523,7 @@ WindowMsgHandledType ChallengeMenuInput( GameWindow *window, UnsignedInt msg, Wi
 					// send a simulated selected event to the parent window of the
 					// back/exit button
 					//
-					if( BitIsSet( state, KEY_STATE_UP ) )
+					if( BitIsSet( state, KEY_STATE_UP ) && buttonBack )
 					{
 
 						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED, (WindowMsgData)buttonBack, buttonBackID );
@@ -555,6 +570,8 @@ WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, W
 		{
 			// preview the bio for this position
 			GameWindow *control = (GameWindow *)mData1;
+			if (!control)
+				break;
 			Int controlID = control->winGetWindowId();
 			Int buttonIndex = findPositionButton(controlID);
 			if( buttonIndex != -1 && buttonIndex != lastButtonIndex )
@@ -575,6 +592,8 @@ WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, W
 		{
 			// set the bio back to the selected one
 			GameWindow *control = (GameWindow *)mData1;
+			if (!control)
+				break;
 			Int controlID = control->winGetWindowId();
 			Int buttonIndex = findPositionButton(controlID);
 			if( buttonIndex != -1 && buttonIndex != lastButtonIndex )
@@ -596,6 +615,8 @@ WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, W
 		{
 			UnicodeString filename;
 			GameWindow *control = (GameWindow *)mData1;
+			if (!control)
+				break;
 			Int controlID = control->winGetWindowId();
 
  			// we don't need to handle these
@@ -617,7 +638,8 @@ WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, W
 				{
 					isAutoSelecting = TRUE;
 					GameWindow *lastControl = TheWindowManager->winGetWindowFromId( nullptr, buttonGeneralPositionID[lastButtonIndex]);
-					GadgetCheckBoxToggle(lastControl);
+					if (lastControl)
+						GadgetCheckBoxToggle(lastControl);
 				}
 
 				// play audio to indicate selection
@@ -638,7 +660,8 @@ WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, W
 
 				lastButtonIndex = buttonIndex;
 
-				buttonPlay->winHide(FALSE);
+				if (buttonPlay)
+					buttonPlay->winHide(FALSE);
 
 				//@todo: outro transitions
 			}
@@ -658,7 +681,8 @@ WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, W
 				// turn off the last button so the screen will be pristine when the user returns
 				isAutoSelecting = TRUE;
 				GameWindow *lastControl = TheWindowManager->winGetWindowFromId( nullptr, buttonGeneralPositionID[lastButtonIndex]);
-				GadgetCheckBoxSetChecked(lastControl, FALSE);
+				if (lastControl)
+					GadgetCheckBoxSetChecked(lastControl, FALSE);
 				lastButtonIndex = -1;
 //				introAudioHasPlayed = FALSE;
 

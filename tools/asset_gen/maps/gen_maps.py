@@ -927,6 +927,88 @@ def build_shell_map_vanguard() -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]
     return mb, preview, meta
 
 
+CAMPAIGN_MAP_SPECS = [
+    # (new map name, world display name, player faction, enemy faction, base builder)
+    ("Campaign_USA", "Campaign: Allied Vanguard", "America", "China", "build_dustbowl_valley"),
+    ("Campaign_China", "Campaign: Syndicate Advance", "China", "GLA", "build_emerald_crossing"),
+    ("Campaign_GLA", "Campaign: Insurgent Storm", "GLA", "America", "build_six_peaks_basin"),
+]
+
+
+def _sp_side_def(name: str, display: str, faction: str, is_human: bool, color: int) -> Dict[str, object]:
+    return {
+        "playerName": name,
+        "playerIsHuman": is_human,
+        "playerDisplayName": display,
+        "playerFaction": faction,
+        "playerAllies": "",
+        "playerEnemies": "",
+        "playerColor": color,
+    }
+
+
+def _convert_to_campaign_map(
+    mb: MapBuilder,
+    preview: ImageRGBA,
+    meta: Dict[str, object],
+    new_name: str,
+    world_name: str,
+    player_side: str,
+    enemy_side: str,
+) -> Tuple[MapBuilder, ImageRGBA, Dict[str, object]]:
+    """Turn a skirmish MapBuilder into a dedicated single-player campaign map."""
+    mb.name = new_name
+    mb.world_dict["mapName"] = world_name
+
+    # Keep only neutral and civilian sides/teams from the base skirmish layout.
+    keep_sides = [
+        s for s in mb.sides
+        if str(s.player_dict.get("playerName", "")) in ("", "PlyrCivilian")
+    ]
+    keep_names = {str(s.player_dict.get("playerName", "")) for s in keep_sides}
+    mb.sides = keep_sides
+    mb.teams = [t for t in mb.teams if str(t.get("teamOwner", "")) in keep_names]
+
+    player_fac = roster.FACTIONS[player_side]["template_name"]
+    enemy_fac = roster.FACTIONS[enemy_side]["template_name"]
+    player_side_dict = _sp_side_def("Player", "Commander", player_fac, True, 0x3880DC)
+    player_side_dict["playerEnemies"] = "Enemy"
+    enemy_side_dict = _sp_side_def(
+        "Enemy", roster.FACTIONS[enemy_side]["display_name"], enemy_fac, False, 0xB92A2A
+    )
+    enemy_side_dict["playerEnemies"] = "Player"
+    mb.add_side(player_side_dict)
+    mb.add_team({"teamName": "teamPlayer", "teamOwner": "Player", "teamIsSingleton": True})
+    mb.add_side(enemy_side_dict)
+    mb.add_team({"teamName": "teamEnemy", "teamOwner": "Enemy", "teamIsSingleton": True})
+
+    waypoints = meta.get("waypoints", {})
+    if isinstance(waypoints, dict):
+        p_start = waypoints.get("Player_1_Start")
+        e_start = waypoints.get("Player_2_Start") or waypoints.get("Player_1_Start")
+        if p_start and e_start:
+            px, py = float(p_start[0]), float(p_start[1])
+            ex, ey = float(e_start[0]), float(e_start[1])
+            # Single-player missions start the camera over the player's base.
+            for obj in mb.objects:
+                if obj.properties.get("waypointName") == "InitialCameraPosition":
+                    obj.x, obj.y, obj.z = px, py, 0.0
+            waypoints["InitialCameraPosition"] = (px, py, 0.0)
+            p_hq = _assert_object(roster.FACTIONS[player_side]["starting_building"])
+            p_dozer = _assert_object(roster.FACTIONS[player_side]["starting_unit"])
+            e_hq = _assert_object(roster.FACTIONS[enemy_side]["starting_building"])
+            e_dozer = _assert_object(roster.FACTIONS[enemy_side]["starting_unit"])
+            mb.add_object(p_hq, px, py, 0.0, owner="teamPlayer")
+            mb.add_object(p_dozer, px + 120.0, py + 40.0, 0.0, owner="teamPlayer")
+            mb.add_object(e_hq, ex, ey, 0.0, owner="teamEnemy")
+            mb.add_object(e_dozer, ex - 120.0, ey - 40.0, 0.0, owner="teamEnemy")
+
+    meta = dict(meta)
+    meta["num_players"] = 2
+    meta["is_multiplayer"] = False
+    return mb, preview, meta
+
+
 MAP_BUILDERS = [
     build_dustbowl_valley,
     build_emerald_crossing,
@@ -946,13 +1028,11 @@ def generate_all(out_dir: Path) -> Dict[str, object]:
     cache_entries: List[str] = []
     report_maps: List[Dict[str, object]] = []
 
-    for builder_fn in MAP_BUILDERS:
-        mb, preview, meta = builder_fn()
+    def _emit_map(mb: MapBuilder, preview: ImageRGBA, meta: Dict[str, object]) -> None:
         map_path, tga_path, map_bytes = mb.save(maps_dir, preview_image=preview)
         crc = calc_map_crc(map_bytes)
         rel_key = f"Maps\\{mb.name}\\{mb.name}.map"
         extent_max = (mb.playable_w * MAP_XY_FACTOR, mb.playable_h * MAP_XY_FACTOR, 0.0)
-
         entry = format_map_cache_entry(
             rel_key,
             map_bytes,
@@ -966,7 +1046,6 @@ def generate_all(out_dir: Path) -> Dict[str, object]:
             supply_positions=meta["supply_positions"],  # type: ignore[arg-type]
         )
         cache_entries.append(entry)
-
         report_maps.append({
             "name": mb.name,
             "map_path": str(map_path),
@@ -982,6 +1061,19 @@ def generate_all(out_dir: Path) -> Dict[str, object]:
             "num_waypoint_links": len(mb.waypoint_links),
             "num_triggers": len(mb.polygon_triggers),
         })
+
+    for builder_fn in MAP_BUILDERS:
+        mb, preview, meta = builder_fn()
+        _emit_map(mb, preview, meta)
+
+    # Dedicated single-player campaign maps (separate from the skirmish maps).
+    builders_by_name = {fn.__name__: fn for fn in MAP_BUILDERS}
+    for new_name, world_name, player_side, enemy_side, base_name in CAMPAIGN_MAP_SPECS:
+        mb, preview, meta = builders_by_name[base_name]()
+        mb, preview, meta = _convert_to_campaign_map(
+            mb, preview, meta, new_name, world_name, player_side, enemy_side
+        )
+        _emit_map(mb, preview, meta)
 
     cache_path = maps_dir / "MapCache.ini"
     write_map_cache_ini(cache_path, cache_entries)

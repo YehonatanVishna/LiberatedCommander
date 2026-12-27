@@ -251,7 +251,8 @@ void W3DGadgetCheckBoxDraw( GameWindow *window, WinInstanceData *instData )
 void W3DGadgetCheckBoxImageDraw( GameWindow *window, WinInstanceData *instData )
 {
 	Int checkOffsetFromLeft;
-	const Image  *boxImage = nullptr;//*backgroundImage = nullptr,
+	const Image  *boxImage = nullptr;
+	const Image  *backgroundImage = nullptr;
 	ICoord2D origin, start, end, size;
 
 	// get window position and size
@@ -275,7 +276,7 @@ void W3DGadgetCheckBoxImageDraw( GameWindow *window, WinInstanceData *instData )
 	{
 
 		// disabled background
-//		backgroundImage	= GadgetCheckBoxGetDisabledImage( window );
+		backgroundImage	= GadgetCheckBoxGetDisabledImage( window );
 
 		// check box
 		if( BitIsSet( instData->getState(), WIN_STATE_SELECTED ) )
@@ -288,7 +289,7 @@ void W3DGadgetCheckBoxImageDraw( GameWindow *window, WinInstanceData *instData )
 	{
 
 		// hilited background
-//		backgroundImage	= GadgetCheckBoxGetHiliteImage( window );
+		backgroundImage	= GadgetCheckBoxGetHiliteImage( window );
 
 		// check box
 		if( BitIsSet( instData->getState(), WIN_STATE_SELECTED ) )
@@ -301,7 +302,7 @@ void W3DGadgetCheckBoxImageDraw( GameWindow *window, WinInstanceData *instData )
 	{
 
 		// enabled background
-//		backgroundImage	= GadgetCheckBoxGetEnabledImage( window );
+		backgroundImage	= GadgetCheckBoxGetEnabledImage( window );
 
 		// check box
 		if( BitIsSet( instData->getState(), WIN_STATE_SELECTED ) )
@@ -312,12 +313,13 @@ void W3DGadgetCheckBoxImageDraw( GameWindow *window, WinInstanceData *instData )
 	}
 
 	// draw background image
-//	if( backgroundImage )
-//		TheWindowManager->winDrawImage( backgroundImage, start.x, start.y,
-//																		end.x, end.y );
-
-	// draw the box image
-	if( boxImage )
+	if( backgroundImage )
+	{
+		TheWindowManager->winDrawImage( backgroundImage, start.x, start.y,
+																		end.x, end.y );
+	}
+	// draw the box image when no full background image is supplied
+	else if( boxImage )
 	{
 
 		start.x = origin.x + instData->m_imageOffset.x + checkOffsetFromLeft;

@@ -676,7 +676,12 @@ def _build_faction_scripts_and_teams(faction_key: str) -> Tuple[str, ScriptList,
 def build_skirmish_payload() -> Tuple[Dict[str, ScriptList], List[TeamDict]]:
     """Build complete player ScriptLists and TeamDicts for all 3 skirmish factions."""
     player_scripts: Dict[str, ScriptList] = {}
+    # Match the map's per-side default teams so skirmish AI players can bind
+    # their qualified default team (teamSkirmish<Side><startPos>).
     all_teams: List[TeamDict] = []
+    for faction_key in roster.PLAYABLE_FACTIONS:
+        side_name = str(FACTION_AI_SPECS[faction_key]["side"])
+        all_teams.append(TeamDict(name=f"team{side_name}", owner=side_name, is_singleton=True))
     for faction_key in roster.PLAYABLE_FACTIONS:
         side, sl, teams = _build_faction_scripts_and_teams(faction_key)
         player_scripts[side] = sl

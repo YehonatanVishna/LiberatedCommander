@@ -161,6 +161,21 @@ def _damage_fx() -> str:
 
 def _locomotor() -> str:
     return _header("Locomotor") + (
+        # Engine hardcodes BasicHumanLocomotor for rally-point path checks.
+        "Locomotor BasicHumanLocomotor\n"
+        "  Surfaces = GROUND\n"
+        "  Speed = 32\n"
+        "  SpeedDamaged = 24\n"
+        "  TurnRate = 500\n"
+        "  TurnRateDamaged = 400\n"
+        "  Acceleration = 150\n"
+        "  Braking = 150\n"
+        "  MinTurnSpeed = 0\n"
+        "  ZAxisBehavior = NO_Z_MOTIVE_FORCE\n"
+        "  Appearance = TWO_LEGS\n"
+        "  StickToGround = Yes\n"
+        "  GroupMovementPriority = MOVES_MIDDLE\n"
+        "End\n\n"
         "Locomotor LocoInfantry\n"
         "  Surfaces = GROUND\n"
         "  Speed = 32\n"

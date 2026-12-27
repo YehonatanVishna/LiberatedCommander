@@ -949,6 +949,17 @@ void ChallengeLoadScreen::init( GameInfo *game )
 
 	// create the new background video stream
 	m_videoStream = TheVideoPlayer->open( TheCampaignManager->getCurrentMission()->m_movieLabel );
+	if (m_videoStream == nullptr || generalPlayer == nullptr || generalOpponent == nullptr)
+	{
+		if (m_videoStream)
+		{
+			m_videoStream->close();
+			m_videoStream = nullptr;
+		}
+		if (m_progressBar)
+			m_progressBar->winHide(TRUE);
+		return;
+	}
 
 	// Create the new buffer
 	m_videoBuffer = TheDisplay->createVideoBuffer();

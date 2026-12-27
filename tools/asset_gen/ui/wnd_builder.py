@@ -57,6 +57,15 @@ def fmt_draw_data(
     return ", ".join(items)
 
 
+def fmt_draw_data_entries(entries: Sequence[Tuple[RGBA, RGBA, str]], count: int = 9) -> str:
+    """Format an exact 9-entry drawdata block from (color, border, image) entries."""
+    items = []
+    for i in range(count):
+        color, border, image = entries[i] if i < len(entries) else entries[-1]
+        items.append(f"IMAGE: {image}, COLOR: {_fmt_rgba(color)}, BORDERCOLOR: {_fmt_rgba(border)}")
+    return ", ".join(items)
+
+
 def fmt_text_color(
     en: RGBA = THEME_TEXT,
     dis: RGBA = THEME_TEXT_DIM,
@@ -93,6 +102,9 @@ class WndNode:
     hilite_color: RGBA = THEME_BG_HILITE
     hilite_border: RGBA = THEME_AMBER
     hilite_image: str = "NoImage"
+    enabled_drawdata: Optional[str] = None
+    disabled_drawdata: Optional[str] = None
+    hilite_drawdata: Optional[str] = None
     text_color: RGBA = THEME_TEXT
     text_disabled: RGBA = THEME_TEXT_DIM
     text_hilite: RGBA = THEME_TEXT_HI
@@ -141,9 +153,9 @@ class WndNode:
         lines.append(f"{pad}  TEXTCOLOR = {fmt_text_color(self.text_color, self.text_disabled, self.text_hilite)};")
         for ef in self.extra_fields:
             lines.append(f"{pad}  {ef}")
-        lines.append(f"{pad}  ENABLEDDRAWDATA = {fmt_draw_data(self.enabled_color, self.enabled_border, self.enabled_image)};")
-        lines.append(f"{pad}  DISABLEDDRAWDATA = {fmt_draw_data(self.disabled_color, self.disabled_border, self.disabled_image)};")
-        lines.append(f"{pad}  HILITEDRAWDATA = {fmt_draw_data(self.hilite_color, self.hilite_border, self.hilite_image)};")
+        lines.append(f"{pad}  ENABLEDDRAWDATA = {self.enabled_drawdata or fmt_draw_data(self.enabled_color, self.enabled_border, self.enabled_image)};")
+        lines.append(f"{pad}  DISABLEDDRAWDATA = {self.disabled_drawdata or fmt_draw_data(self.disabled_color, self.disabled_border, self.disabled_image)};")
+        lines.append(f"{pad}  HILITEDRAWDATA = {self.hilite_drawdata or fmt_draw_data(self.hilite_color, self.hilite_border, self.hilite_image)};")
 
         if self.children:
             lines.append(f"{pad}  CHILD")
@@ -278,12 +290,31 @@ class WndDocument:
         *,
         status: str = "ENABLED",
     ) -> WndNode:
+        # Checkbox drawdata: [0]=background, [1]=unchecked box border/color, [2]=checked box color
+        transparent = (0, 0, 0, 0)
+        en = fmt_draw_data_entries([
+            (THEME_BG_CTRL, THEME_BORDER, "NoImage"),
+            (transparent, THEME_AMBER_DIM, "NoImage"),
+            (THEME_AMBER_HI, THEME_AMBER_HI, "NoImage"),
+        ])
+        dis = fmt_draw_data_entries([
+            (THEME_BG_DISABLED, THEME_BORDER, "NoImage"),
+            (transparent, THEME_BORDER, "NoImage"),
+            (THEME_TEXT_DIM, THEME_TEXT_DIM, "NoImage"),
+        ])
+        hi = fmt_draw_data_entries([
+            (THEME_BG_HILITE, THEME_AMBER, "NoImage"),
+            (transparent, THEME_AMBER, "NoImage"),
+            (THEME_AMBER_HI, THEME_AMBER_HI, "NoImage"),
+        ])
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="CHECKBOX", rect=rect,
             status=status, style="CHECKBOX+MOUSETRACK", text=text,
             enabled_color=THEME_BG_CTRL, enabled_border=THEME_BORDER,
             hilite_color=THEME_BG_HILITE, hilite_border=THEME_AMBER,
-            inp_cb="GadgetCheckBoxInput", draw_cb="W3DGadgetCheckBoxDraw",
+            enabled_drawdata=en, disabled_drawdata=dis, hilite_drawdata=hi,
+            inp_cb="GadgetCheckBoxInput",
+            draw_cb="W3DGadgetCheckBoxImageDraw" if "IMAGE" in status.upper() else "W3DGadgetCheckBoxDraw",
         )
 
     def radio(
@@ -295,11 +326,30 @@ class WndDocument:
         *,
         status: str = "ENABLED",
     ) -> WndNode:
+        # Radio drawdata: [0]=background, [1]=unchecked box fill, [2]=checked box fill
+        unchecked = (10, 14, 22, 255)
+        checked = THEME_AMBER_HI
+        en = fmt_draw_data_entries([
+            (THEME_BG_CTRL, THEME_BORDER, "NoImage"),
+            (unchecked, THEME_BORDER, "NoImage"),
+            (checked, THEME_AMBER_HI, "NoImage"),
+        ])
+        dis = fmt_draw_data_entries([
+            (THEME_BG_DISABLED, THEME_BORDER, "NoImage"),
+            (unchecked, THEME_BORDER, "NoImage"),
+            (THEME_TEXT_DIM, THEME_TEXT_DIM, "NoImage"),
+        ])
+        hi = fmt_draw_data_entries([
+            (THEME_BG_HILITE, THEME_AMBER, "NoImage"),
+            (unchecked, THEME_AMBER, "NoImage"),
+            (checked, THEME_AMBER_HI, "NoImage"),
+        ])
         return WndNode(
             wnd_file=self.wnd_file, name=name, wtype="RADIOBUTTON", rect=rect,
             status=status, style="RADIOBUTTON+MOUSETRACK", text=text,
             enabled_color=THEME_BG_CTRL, enabled_border=THEME_BORDER,
             hilite_color=THEME_BG_HILITE, hilite_border=THEME_AMBER,
+            enabled_drawdata=en, disabled_drawdata=dis, hilite_drawdata=hi,
             inp_cb="GadgetRadioButtonInput", draw_cb="W3DGadgetRadioButtonDraw",
             extra_fields=[f"RADIOBUTTONDATA = GROUP: {group};"],
         )

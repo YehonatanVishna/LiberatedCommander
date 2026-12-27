@@ -171,6 +171,37 @@ def load_png_rgb(path: Path) -> Tuple[int, int, bytes]:
     return width, height, bytes(out)
 
 
+def png_size(path: Path) -> Tuple[int, int]:
+    """Read width/height from a PNG IHDR header without decoding pixels."""
+    raw = Path(path).read_bytes()[:24]
+    if len(raw) < 24 or raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"Not a PNG file: {path}")
+    return struct.unpack(">II", raw[16:24])
+
+
+def client_rect_to_screenshot_rect(
+    screenshot_path: Path,
+    client_w: int,
+    client_h: int,
+    rect: Tuple[int, int, int, int],
+) -> Tuple[int, int, int, int]:
+    """Map a Win32 client-space rect (x0,y0,x1,y1) into active-window screenshot pixels."""
+    w, h = png_size(screenshot_path)
+    scale = h / float(client_h or 720)
+    if abs(w - client_w * scale) > max(8, w * 0.08):
+        # Fallback if the capture is a cropped client image rather than a centered window
+        scale = min(w / float(client_w or 800), h / float(client_h or 600))
+    ox = (w - client_w * scale) / 2.0
+    oy = (h - client_h * scale) / 2.0
+    x0, y0, x1, y1 = rect
+    return (
+        max(0, int(round(ox + x0 * scale))),
+        max(0, int(round(oy + y0 * scale))),
+        min(w, int(round(ox + x1 * scale))),
+        min(h, int(round(oy + y1 * scale))),
+    )
+
+
 def image_stats(path: Path, step: int = 2) -> Dict[str, Any]:
     w, h, rgb = load_png_rgb(path)
     total = 0
@@ -502,6 +533,16 @@ class GameSession:
                 self.proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
+                try:
+                    self.proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+            for stream in (self.proc.stdout, self.proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
             self.proc = None
         if restore_inis:
             self.restore_user_inis()

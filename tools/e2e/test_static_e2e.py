@@ -670,7 +670,7 @@ class TestStaticE2EContracts(unittest.TestCase):
         for p in self.wnd_files:
             for g in wnd_coords.walk_gadgets(wnd_coords.parse_wnd_file(p)):
                 for val in (g.text, g.tooltip):
-                    if val and ns_pat.match(val) and val not in self.str_table:
+                    if val and val not in self.str_table:
                         missing.add(f"WND({p.name}:{g.name}): {val}")
 
         # 3. INI DisplayName / TextLabel / DescriptLabel / TooltipName / CampaignNameLabel / BioNameString
@@ -922,6 +922,464 @@ class TestStaticE2EContracts(unittest.TestCase):
             [],
             f"SCB AI script invalid references ({len(problems)}):\n  - " + "\n  - ".join(sorted(problems)[:40]),
         )
+
+    def test_runtime_cpp_string_keys_and_dynamic_families(self) -> None:
+        """Catch MISSING: string lookup keys in all runtime engine C++ (not just GUI menus)."""
+        runtime_roots = [
+            REPO_ROOT / "Core" / "GameEngine",
+            REPO_ROOT / "Core" / "GameEngineDevice",
+            REPO_ROOT / "GeneralsMD" / "Code" / "GameEngine",
+            REPO_ROOT / "GeneralsMD" / "Code" / "Main",
+        ]
+        skip_tokens = ONLINE_CPP_SKIP + ("Tools",)
+        # Scan every namespaced string literal used by runtime C++ (covers fetch(),
+        # InGameUI::message(), localized crash dialogs, progress/status labels, etc.).
+        key_re = re.compile(r'"([A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_&%]+)"')
+        missing: Set[str] = set()
+        for base in runtime_roots:
+            if not base.is_dir():
+                continue
+            for cpp in base.rglob("*.cpp"):
+                if any(tok in str(cpp) for tok in skip_tokens):
+                    continue
+                txt = cpp.read_text(encoding="utf-8", errors="ignore")
+                for m in key_re.finditer(txt):
+                    key = m.group(1)
+                    if "%" in key or key.startswith("MARKER:"):
+                        continue
+                    if key not in self.str_table:
+                        missing.add(f"CPP({cpp.name}): {key}")
+
+        dynamic_keys: List[str] = []
+        dynamic_keys += [f"NUMBER:{i}" for i in range(10)]
+        dynamic_keys += ["LABEL:FORMATION", "Team:0", "Team:1", "Team:2", "Team:3", "Team:4", "Team:AI"]
+        dynamic_keys += [f"SCIENCE:Rank{i}" for i in range(1, 6)]
+        dynamic_keys += [f"GUI:Rank{i}" for i in range(1, 6)]
+        dynamic_keys += [f"GUI:AntiAliasing{i}" for i in range(4)]
+        dynamic_keys += [f"GUI:{cat}" for cat in (
+            "CONTROL", "INFORMATION", "INTERFACE", "SELECTION", "TAUNT", "TEAM", "MISC", "DEBUG"
+        )]
+        dynamic_keys += [
+            "GUI:ControlBarMoneyDisplay",
+            "GUI:ControlBarMoneyDisplayIncome",
+            "GUI:MaxSelectionSize",
+            "GUI:PlayerInfoListLabelMoney",
+            "GUI:PlayerInfoListLabelMoneyPerMinute",
+            "GUI:PlayerInfoListLabelRank",
+            "GUI:PlayerInfoListLabelTeam",
+            "GUI:PlayerInfoListLabelXp",
+            "GUI:NothingSelected",
+            "GUI:RallyPointSet",
+            "GUI:RallyPointNoPath",
+            "GUI:VeryHigh",
+            "Version:GameTitle",
+        ]
+        for key in dynamic_keys:
+            if key not in self.str_table:
+                missing.add(f"DYNAMIC: {key}")
+
+        self.assertEqual(
+            sorted(missing),
+            [],
+            f"Missing runtime game strings ({len(missing)}):\n  - " + "\n  - ".join(sorted(missing)),
+        )
+
+    def test_control_bar_schemes_mapped_images_and_no_stale_window_dir(self) -> None:
+        """Verify ControlBarScheme images/WND IMAGE refs resolve, plus no nested stale Window/Window assets."""
+        mapped_imgs = _collect_ini_block_names(sorted((INI_DIR / "MappedImages").rglob("*.ini")), "MappedImage")
+        problems: List[str] = []
+
+        if (WINDOW_DIR / "Window").exists():
+            problems.append("Stale nested build/vanguard_assets/Window/Window directory exists (duplicate .wnd files packed into BIG)")
+
+        scheme_path = INI_DIR / "ControlBarScheme.ini"
+        if not scheme_path.is_file():
+            problems.append("ControlBarScheme.ini missing")
+        else:
+            expected_fields = [
+                "QueueButtonImage", "RightHUDImage",
+                "OptionsButtonEnable", "OptionsButtonHightlited", "OptionsButtonPushed", "OptionsButtonDisabled",
+                "IdleWorkerButtonEnable", "IdleWorkerButtonHightlited", "IdleWorkerButtonPushed", "IdleWorkerButtonDisabled",
+                "BuddyButtonEnable", "BuddyButtonHightlited", "BuddyButtonPushed", "BuddyButtonDisabled",
+                "BeaconButtonEnable", "BeaconButtonHightlited", "BeaconButtonPushed", "BeaconButtonDisabled",
+                "GeneralButtonEnable", "GeneralButtonHightlited", "GeneralButtonPushed", "GeneralButtonDisabled",
+                "UAttackButtonEnable", "UAttackButtonHightlited", "UAttackButtonPushed",
+                "MinMaxButtonEnable", "MinMaxButtonHightlited", "MinMaxButtonPushed",
+                "GenBarButtonIn", "GenBarButtonOn",
+                "ToggleButtonUpIn", "ToggleButtonUpOn", "ToggleButtonUpPushed",
+                "ToggleButtonDownIn", "ToggleButtonDownOn", "ToggleButtonDownPushed",
+                "GenArrow", "CommandMarkerImage", "ExpBarForegroundImage", "PowerPurchaseImage",
+            ]
+            schemes: Dict[str, Dict[str, str]] = {}
+            image_parts: Dict[str, List[str]] = {}
+            cur: str | None = None
+            in_part = False
+            for raw in scheme_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = _strip_comment(raw)
+                if not line:
+                    continue
+                m = re.match(r"^ControlBarScheme\s+(\S+)", line, re.IGNORECASE)
+                if m:
+                    cur = m.group(1)
+                    schemes[cur] = {}
+                    image_parts[cur] = []
+                    in_part = False
+                    continue
+                if cur is None:
+                    continue
+                low = line.lower()
+                if low == "imagepart":
+                    in_part = True
+                    continue
+                if low == "end":
+                    if in_part:
+                        in_part = False
+                    else:
+                        cur = None
+                    continue
+                if "=" in line:
+                    k, v = [x.strip() for x in line.split("=", 1)]
+                    schemes[cur][k.lower()] = v
+                    if in_part and k.lower() == "imagename":
+                        image_parts[cur].append(v)
+
+            if not schemes:
+                problems.append("ControlBarScheme.ini has no schemes")
+            sides = {f.get("side", "").lower() for f in schemes.values()}
+            for needed_side in ("", "observer", "america", "china", "gla"):
+                if needed_side not in sides:
+                    problems.append(f"ControlBarScheme.ini missing scheme for Side='{needed_side}'")
+            for name, fields in schemes.items():
+                for field in expected_fields:
+                    val = fields.get(field.lower())
+                    if not val:
+                        problems.append(f"ControlBarScheme {name}: missing {field}")
+                    elif val.lower() not in mapped_imgs:
+                        problems.append(f"ControlBarScheme {name}: {field} references missing MappedImage '{val}'")
+                parts = image_parts.get(name, [])
+                if not parts:
+                    problems.append(f"ControlBarScheme {name}: missing ImagePart backdrop")
+                for img in parts:
+                    if img.lower() not in mapped_imgs:
+                        problems.append(f"ControlBarScheme {name}: ImagePart references missing MappedImage '{img}'")
+                if "cb_backdrop" not in [p.lower() for p in parts]:
+                    problems.append(f"ControlBarScheme {name}: ImagePart must include CB_Backdrop")
+                for pos_field in ("minmaxul", "minmaxlr", "generalul", "generallr", "optionsul", "optionslr",
+                                  "workerul", "workerlr", "chatul", "chatlr", "beaconul", "beaconlr",
+                                  "powerbarul", "powerbarlr", "moneyul", "moneylr"):
+                    if pos_field not in fields:
+                        problems.append(f"ControlBarScheme {name}: missing layout field {pos_field}")
+
+        # Every WND IMAGE reference must resolve to a MappedImage
+        for p in self.wnd_files:
+            for lineno, raw in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1):
+                for m in re.finditer(r"IMAGE:\s*([A-Za-z0-9_]+)", raw):
+                    img = m.group(1)
+                    if img.lower() in ("noimage", "none"):
+                        continue
+                    if img.lower() not in mapped_imgs:
+                        problems.append(f"{p.name}:{lineno}: missing MappedImage '{img}'")
+
+        # PlayerTemplate runtime images + shortcut bar contract
+        pt_path = INI_DIR / "PlayerTemplate.ini"
+        if pt_path.is_file():
+            pt_txt = pt_path.read_text(encoding="utf-8", errors="ignore")
+            for field in ("EnabledImage", "SideIconImage", "GeneralImage",
+                          "MedallionRegular", "MedallionHilite", "MedallionSelect",
+                          "ScoreScreenImage", "LoadScreenImage"):
+                vals = re.findall(rf"^\s*{field}\s*=\s*(\S+)", pt_txt, re.MULTILINE)
+                if not vals:
+                    problems.append(f"PlayerTemplate.ini: no {field} values")
+                for val in vals:
+                    if val.lower() not in mapped_imgs:
+                        problems.append(f"PlayerTemplate.ini: {field} references missing MappedImage '{val}'")
+            for m in re.finditer(r"^\s*SpecialPowerShortcutWinName\s*=\s*(\S+)", pt_txt, re.MULTILINE):
+                wname = m.group(1)
+                if wname.lower() not in self.wnd_by_rel_lower and wname.lower() not in {
+                    k.split("/")[-1] for k in self.wnd_by_rel_lower
+                }:
+                    problems.append(f"PlayerTemplate.ini: SpecialPowerShortcutWinName '{wname}' missing")
+            for m in re.finditer(r"^\s*SpecialPowerShortcutButtonCount\s*=\s*(\d+)", pt_txt, re.MULTILINE):
+                cnt = int(m.group(1))
+                if not (1 <= cnt <= 11):
+                    problems.append(f"PlayerTemplate.ini: invalid SpecialPowerShortcutButtonCount={cnt}")
+
+        # ChallengeMode mapped images
+        cm_path = INI_DIR / "ChallengeMode.ini"
+        if cm_path.is_file():
+            for field in ("BioPortraitSmall", "BioPortraitLarge", "DefeatedImage", "VictoriousImage"):
+                for val in re.findall(rf"^\s*{field}\s*=\s*(\S+)", cm_path.read_text(encoding="utf-8", errors="ignore"), re.MULTILINE):
+                    if val.lower() not in mapped_imgs:
+                        problems.append(f"ChallengeMode.ini: {field} references missing MappedImage '{val}'")
+
+        self.assertEqual(problems, [], "MappedImage/ControlBarScheme contract failures:\n  - " + "\n  - ".join(problems[:60]))
+
+    def test_window_transitions_targets_and_cpp_groups_exist(self) -> None:
+        """Verify every WindowTransitions.ini WinName and C++ transition group reference exists."""
+        wt_path = INI_DIR / "WindowTransitions.ini"
+        self.assertTrue(wt_path.is_file(), "WindowTransitions.ini missing")
+        text = wt_path.read_text(encoding="utf-8", errors="ignore")
+        groups = set(re.findall(r"^\s*WindowTransition\s+(\S+)", text, re.MULTILINE))
+        problems: List[str] = []
+        for m in re.finditer(r"^\s*WinName\s*=\s*(\S+)", text, re.MULTILINE):
+            ref = m.group(1)
+            if ref not in self.all_gadgets:
+                problems.append(f"WindowTransitions.ini WinName targets missing gadget: {ref}")
+
+        for cpp in _all_non_online_gui_cpp_files():
+            txt = cpp.read_text(encoding="utf-8", errors="ignore")
+            for m in re.finditer(r'(?:setGroup|reverse|add)\(\s*"([A-Za-z0-9_]+)"', txt):
+                grp = m.group(1)
+                if grp not in groups:
+                    problems.append(f"{cpp.name}: transition group '{grp}' not defined in WindowTransitions.ini")
+
+        self.assertEqual(problems, [], "WindowTransitions contract failures:\n  - " + "\n  - ".join(problems[:60]))
+
+    def test_indexed_gadget_ranges_and_image_button_status(self) -> None:
+        """Audit complete indexed gadget ranges referenced by dynamic C++ window lookups."""
+        missing: List[str] = []
+        wrong_status: List[str] = []
+
+        def check_range(wnd: str, prefix: str, count: int, start: int = 1) -> None:
+            for i in range(start, count + 1):
+                ref = f"{wnd}:{prefix}{i}"
+                if ref not in self.all_gadgets:
+                    missing.append(ref)
+
+        for i in range(1, 19):
+            ref = f"ControlBar.wnd:ButtonCommand{i:02d}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+                continue
+            if "IMAGE" not in self.all_gadgets[ref].status_flags:
+                wrong_status.append(ref)
+        for i in range(1, 19):
+            ref = f"ControlBar.wnd:CommandMarker{i:02d}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+        for i in range(1, 10):
+            ref = f"ControlBar.wnd:ButtonQueue{i:02d}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+            elif "IMAGE" not in self.all_gadgets[ref].status_flags:
+                wrong_status.append(ref)
+        for i in range(1, 6):
+            ref = f"ControlBar.wnd:UnitUpgrade{i}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+        for i in range(0, 8):
+            for prefix in ("ButtonPlayer", "StaticTextPlayer"):
+                ref = f"ControlBar.wnd:{prefix}{i}"
+                if ref not in self.all_gadgets:
+                    missing.append(ref)
+
+        # Special power shortcut bar (loaded from PlayerTemplate SpecialPowerShortcutWinName)
+        for i in range(1, 12):
+            for prefix in ("ButtonParent", "ButtonCommand"):
+                ref = f"ControlBarShortcut.wnd:{prefix}{i}"
+                if ref not in self.all_gadgets:
+                    missing.append(ref)
+                elif prefix == "ButtonCommand" and "IMAGE" not in self.all_gadgets[ref].status_flags:
+                    wrong_status.append(ref)
+
+        # GeneralsExpPoints rank purchase buttons
+        for prefix, count in (("ButtonRank1Number", 4), ("ButtonRank3Number", 15), ("ButtonRank8Number", 4)):
+            for i in range(0, count):
+                ref = f"GeneralsExpPoints.wnd:{prefix}{i}"
+                if ref not in self.all_gadgets:
+                    missing.append(ref)
+
+        # Challenge mode persona slots (0..11) and image status for medallions
+        for i in range(0, 12):
+            ref = f"ChallengeMenu.wnd:GeneralPosition{i}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+            elif "IMAGE" not in self.all_gadgets[ref].status_flags:
+                wrong_status.append(ref)
+
+        # Diplomacy in-game player rows
+        for i in range(0, 8):
+            for prefix in ("StaticTextPlayer", "StaticTextSide", "StaticTextTeam",
+                           "StaticTextStatus", "ButtonMute", "ButtonUnMute"):
+                ref = f"Diplomacy.wnd:{prefix}{i}"
+                if ref not in self.all_gadgets:
+                    missing.append(ref)
+
+        # LAN/Skirmish setup controls (MAX_SLOTS = 8)
+        for wnd in ("LanGameOptionsMenu.wnd", "SkirmishGameOptionsMenu.wnd"):
+            for i in range(0, 8):
+                for prefix in ("ComboBoxPlayer", "ComboBoxColor", "ComboBoxPlayerTemplate",
+                               "ComboBoxTeam", "ButtonStartPosition", "ButtonMapStartPosition"):
+                    ref = f"{wnd}:{prefix}{i}"
+                    if ref not in self.all_gadgets:
+                        missing.append(ref)
+        for i in range(0, 8):
+            ref = f"LanGameOptionsMenu.wnd:ButtonAccept{i}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+        for wnd in ("SkirmishMapSelectMenu.wnd", "LanMapSelectMenu.wnd"):
+            for i in range(0, 8):
+                ref = f"{wnd}:ButtonMapStartPosition{i}"
+                if ref not in self.all_gadgets:
+                    missing.append(ref)
+
+        # Load / transfer / score screens (0..7)
+        for wnd, prefixes in (
+            ("MultiplayerLoadScreen.wnd", ("ProgressLoad", "ButtonMapStartPosition", "StaticTextPlayer",
+                                           "StaticTextSide", "StaticTextTeam")),
+            ("MapTransferScreen.wnd", ("ProgressLoad", "StaticTextPlayer", "StaticTextProgress")),
+            ("ScoreScreen.wnd", ("StaticTextPlayer", "StaticTextObserver", "StaticTextUnitsBuilt",
+                                 "StaticTextUnitsLost", "StaticTextUnitsDestroyed", "StaticTextBuildingsBuilt",
+                                 "StaticTextBuildingsLost", "StaticTextBuildingsDestroyed", "StaticTextResources",
+                                 "StaticTextScore", "GameWindowWinner", "ButtonAdd")),
+        ):
+            for prefix in prefixes:
+                for i in range(0, 8):
+                    ref = f"{wnd}:{prefix}{i}"
+                    if ref not in self.all_gadgets:
+                        missing.append(ref)
+
+        for i in range(0, 5):
+            ref = f"SinglePlayerLoadScreen.wnd:StaticTextLine{i}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+        for i in range(0, 4):
+            ref = f"SinglePlayerLoadScreen.wnd:StaticTextCameoText{i}"
+            if ref not in self.all_gadgets:
+                missing.append(ref)
+
+        # Gadget IDs must be globally unique across all WND files
+        duplicates: List[str] = []
+        seen: Set[str] = set()
+        for p in self.wnd_files:
+            for g in wnd_coords.walk_gadgets(wnd_coords.parse_wnd_file(p)):
+                if not g.name:
+                    continue
+                if g.name in seen:
+                    duplicates.append(f"{p.name}:{g.name}")
+                seen.add(g.name)
+
+        issues: List[str] = []
+        if missing:
+            issues.append(f"Missing indexed gadgets ({len(missing)}): " + ", ".join(missing[:40]))
+        if wrong_status:
+            issues.append(f"Image-driven buttons missing +IMAGE status ({len(wrong_status)}): " + ", ".join(wrong_status[:20]))
+        if duplicates:
+            issues.append(f"Duplicate gadget names across WND files ({len(duplicates)}): " + ", ".join(duplicates[:20]))
+        self.assertEqual(issues, [], "\n".join(issues))
+
+    def test_skirmish_scripts_default_teams_and_building_score_flags(self) -> None:
+        """Catch skirmish immediate-defeat regression (missing default teams) and building victory flags."""
+        problems: List[str] = []
+        scb = read_scb((ASSETS_DIR / "Data" / "Scripts" / "SkirmishScripts.scb").read_bytes())
+        teams_by_name = {t.get("teamName"): t for t in scb.get("teams", [])}
+        for side in ("America", "China", "GLA"):
+            player = f"Skirmish{side}"
+            if player not in scb.get("players", []):
+                problems.append(f"SkirmishScripts.scb missing player '{player}'")
+            tname = f"teamSkirmish{side}"
+            t = teams_by_name.get(tname)
+            if not t:
+                problems.append(f"SkirmishScripts.scb missing default team '{tname}' (causes immediate defeat)")
+            else:
+                if t.get("teamOwner") != player:
+                    problems.append(f"team '{tname}' owner is {t.get('teamOwner')!r}, expected '{player}'")
+                if not t.get("teamIsSingleton", False):
+                    problems.append(f"team '{tname}' must be a singleton default team")
+            ai_teams = [t for t in scb.get("teams", []) if t.get("teamOwner") == player and not t.get("teamIsSingleton")]
+            if len(ai_teams) < 3:
+                problems.append(f"{side}: expected >=3 AI skirmish teams, found {len(ai_teams)}")
+
+        # Every faction roster building must carry MP_COUNT_FOR_VICTORY + SCORE + SCORE_DESTROY KindOf flags
+        from tools.asset_gen import roster
+        roster_buildings = {b.name.lower() for b in roster.BUILDINGS}
+        structures = 0
+        for p in self.obj_inis:
+            txt = p.read_text(encoding="utf-8", errors="ignore")
+            for chunk in txt.split("\nObject ")[1:]:
+                name = chunk.split(None, 1)[0].strip()
+                if name.lower() not in roster_buildings:
+                    continue
+                m = re.search(r"^\s*KindOf\s*=\s*(.+)$", chunk, re.MULTILINE)
+                if not m:
+                    problems.append(f"Object {name}: missing KindOf")
+                    continue
+                kinds = set(m.group(1).split())
+                if "STRUCTURE" not in kinds:
+                    problems.append(f"Object {name}: missing KindOf STRUCTURE")
+                structures += 1
+                for flag in ("MP_COUNT_FOR_VICTORY", "SCORE", "SCORE_DESTROY"):
+                    if flag not in kinds:
+                        problems.append(f"Object {name}: building missing KindOf {flag}")
+        if structures != len(roster_buildings):
+            problems.append(f"Found {structures} roster buildings in Object INI, expected {len(roster_buildings)}")
+
+        self.assertEqual(problems, [], "Skirmish/score contract failures:\n  - " + "\n  - ".join(problems[:60]))
+
+    def test_campaign_maps_dedicated_setup_and_objectives(self) -> None:
+        """Verify dedicated SP campaign maps, Player/Enemy sides, base/camera coords, and objective keys."""
+        camp_txt = (INI_DIR / "Campaign.ini").read_text(encoding="utf-8", errors="ignore")
+        camp_maps = [m.group(1).replace("\\", "/") for m in re.finditer(r"^\s*Map\s*=\s*(\S+)", camp_txt, re.MULTILINE)]
+        problems: List[str] = []
+        if len(camp_maps) != 3:
+            problems.append(f"Campaign.ini should define 3 campaign maps, found {len(camp_maps)}: {camp_maps}")
+        if len(set(camp_maps)) != len(camp_maps):
+            problems.append(f"Campaign.ini reuses the same map across campaigns: {camp_maps}")
+
+        for rel in camp_maps:
+            mp = ASSETS_DIR / rel
+            if not mp.is_file():
+                problems.append(f"Campaign map missing: {rel}")
+                continue
+            info = _parse_map_safe(mp)
+            players = set(info["players"])  # type: ignore[arg-type]
+            for needed in ("Player", "Enemy", "PlyrCivilian"):
+                if needed not in players:
+                    problems.append(f"{rel}: missing SidesList player '{needed}'")
+
+            objs = info["objects"]  # type: ignore[assignment]
+            cam_wps = [o for o in objs if o.get("waypointName") == "InitialCameraPosition"]
+            if not cam_wps:
+                problems.append(f"{rel}: missing InitialCameraPosition waypoint")
+                continue
+            cam_pos = cam_wps[0]["pos"]
+
+            team_player_objs = [o for o in objs if o.get("owner") == "teamPlayer" and o["name"] != "*Waypoints/Waypoint"]
+            team_enemy_objs = [o for o in objs if o.get("owner") == "teamEnemy" and o["name"] != "*Waypoints/Waypoint"]
+            if not team_player_objs:
+                problems.append(f"{rel}: no player teamPlayer map objects (HQ/dozer)")
+            if not team_enemy_objs:
+                problems.append(f"{rel}: no enemy teamEnemy map objects")
+
+            hq = [o for o in team_player_objs if "Command" in o["name"] or "HQ" in o["name"]]
+            dozer = [o for o in team_player_objs if "Dozer" in o["name"] or "Worker" in o["name"]]
+            if not hq:
+                problems.append(f"{rel}: no player HQ structure object")
+            elif abs(hq[0]["pos"][0] - cam_pos[0]) > 120 or abs(hq[0]["pos"][1] - cam_pos[1]) > 120:
+                problems.append(
+                    f"{rel}: InitialCameraPosition {cam_pos[:2]} is not near player HQ {hq[0]['pos'][:2]}"
+                )
+            if not dozer:
+                problems.append(f"{rel}: no player construction unit object")
+
+            for p_label, p_obj in (("player", team_player_objs), ("enemy", team_enemy_objs)):
+                if not any(
+                    ("Command" in o["name"] or "HQ" in o["name"] or "Citadel" in o["name"])
+                    for o in p_obj
+                ):
+                    problems.append(f"{rel}: {p_label} side has no HQ/command structure")
+
+        # Campaign.ini objective / unit / location strings resolve in Generals.str
+        for lineno, raw in enumerate(camp_txt.splitlines(), start=1):
+            line = _strip_comment(raw)
+            m = re.match(r"^(ObjectiveLine\d+|UnitNames\d+|LocationNameLabel|GeneralName)\s*=\s*(\S+)", line)
+            if not m:
+                continue
+            key = m.group(2)
+            if key not in self.str_table:
+                problems.append(f"Campaign.ini:{lineno}: missing string key {key}")
+
+        self.assertEqual(problems, [], "Campaign map contract failures:\n  - " + "\n  - ".join(problems[:60]))
 
     def test_flatpak_bundle_and_binary_hygiene(self) -> None:
         """Verify Flatpak --check/--version, zero proprietary DLL imports, and dist freshness."""

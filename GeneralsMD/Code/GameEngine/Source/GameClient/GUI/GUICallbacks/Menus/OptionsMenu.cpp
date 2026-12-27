@@ -218,6 +218,44 @@ WindowLayout *OptionsLayout = nullptr;
 
 static OptionPreferences *pref = nullptr;
 
+// The options menu is a shell overlay (not always a stack screen).  When the
+// hotkeys screen is pushed on the shell stack, hand mouse/keyboard modality to
+// it and restore it to the options menu once it is popped again.
+static GameWindow *optionsRootWindow = nullptr;
+static GameWinDrawFunc optionsRootDraw = nullptr;
+static Bool waitingForKeyboardOptions = FALSE;
+static Bool keyboardOptionsModalSet = FALSE;
+
+static void OptionsMenuRootDraw( GameWindow *window, WinInstanceData *instData )
+{
+	if( waitingForKeyboardOptions )
+	{
+		WindowLayout *keyboardLayout = TheShell ? TheShell->findScreenByFilename( "Menus/KeyboardOptionsMenu.wnd" ) : nullptr;
+		if( keyboardLayout )
+		{
+			GameWindow *keyboardRoot = keyboardLayout->getFirstWindow();
+			if( keyboardRoot && !keyboardOptionsModalSet )
+			{
+				TheWindowManager->winSetModal( keyboardRoot );
+				keyboardOptionsModalSet = TRUE;
+			}
+		}
+		else if( keyboardOptionsModalSet )
+		{
+			waitingForKeyboardOptions = FALSE;
+			keyboardOptionsModalSet = FALSE;
+			if( optionsRootWindow )
+			{
+				TheWindowManager->winSetModal( optionsRootWindow );
+				TheWindowManager->winSetFocus( optionsRootWindow );
+			}
+		}
+	}
+
+	if( optionsRootDraw )
+		optionsRootDraw( window, instData );
+}
+
 static void setDefaults()
 {
 	constexpr const Bool ModifyDisplaySettings = FALSE;
@@ -904,6 +942,10 @@ static void DestroyOptionsLayout() {
 
 	TheShell->destroyOptionsLayout();
 	OptionsLayout = nullptr;
+	optionsRootWindow = nullptr;
+	optionsRootDraw = nullptr;
+	waitingForKeyboardOptions = FALSE;
+	keyboardOptionsModalSet = FALSE;
 }
 
 static void showAdvancedOptions()
@@ -953,6 +995,10 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	if (TheGameEngine->getQuitting())
 		return;
 	OptionsLayout = layout;
+	optionsRootWindow = nullptr;
+	optionsRootDraw = nullptr;
+	waitingForKeyboardOptions = FALSE;
+	keyboardOptionsModalSet = FALSE;
 	if (!pref)
 	{
 		pref = NEW OptionPreferences;
@@ -1408,6 +1454,12 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:OptionsMenuParent" );
 	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
 	TheWindowManager->winSetFocus( parent );
+	if (parent)
+	{
+		optionsRootWindow = parent;
+		optionsRootDraw = parent->winGetDrawFunc();
+		parent->winSetDrawFunc( OptionsMenuRootDraw );
+	}
 
 	if( (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || TheGameSpyInfo )
 	{
@@ -1445,23 +1497,17 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 //-------------------------------------------------------------------------------------------------
 void OptionsMenuShutdown( WindowLayout *layout, void *userData )
 {
-/* moved into the back button stuff
-	if (pref)
-	{
-		pref->write();
-		delete pref;
-		pref = nullptr;
-	}
-
-	comboBoxIP = nullptr;
-
 	// hide menu
-	layout->hide( TRUE );
+	if (layout)
+		layout->hide( TRUE );
+
+	optionsRootWindow = nullptr;
+	optionsRootDraw = nullptr;
+	waitingForKeyboardOptions = FALSE;
+	keyboardOptionsModalSet = FALSE;
 
 	// our shutdown is complete
 	TheShell->shutdownComplete( layout );
-*/
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1665,7 +1711,28 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			}
 			else if ( controlID == buttonKeyboardOptionsMenu )
 			{
-				TheShell->push( "Menus/KeyboardOptionsMenu.wnd" );
+				// The hotkeys menu is a shell stack screen. Remove the options
+				// modal lock before pushing so the keyboard layout is linked on
+				// top, then hand modality to the keyboard screen.
+				if (optionsRootWindow)
+					TheWindowManager->winUnsetModal(optionsRootWindow);
+				TheShell->push( "Menus/KeyboardOptionsMenu.wnd", TRUE );
+				WindowLayout *keyboardLayout = TheShell->findScreenByFilename( "Menus/KeyboardOptionsMenu.wnd" );
+				if (keyboardLayout && keyboardLayout->getFirstWindow())
+				{
+					GameWindow *keyboardRoot = keyboardLayout->getFirstWindow();
+					keyboardLayout->bringForward();
+					TheWindowManager->winSetModal( keyboardRoot );
+					waitingForKeyboardOptions = TRUE;
+					keyboardOptionsModalSet = TRUE;
+				}
+				else
+				{
+					waitingForKeyboardOptions = FALSE;
+					keyboardOptionsModalSet = FALSE;
+					if (optionsRootWindow)
+						TheWindowManager->winSetModal(optionsRootWindow);
+				}
 			}
 			else if(controlID == checkDrawAnchorID )
       {

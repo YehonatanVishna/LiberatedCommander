@@ -58,7 +58,7 @@ def build_control_bar() -> WndDocument:
     root.add(doc.button("ButtonOptions", (146, 474, 198, 496), "GUI:Options", tooltip="TOOLTIP:GameMenu", font_size=8))
     root.add(doc.button("ButtonIdleWorker", (146, 500, 198, 522), "CONTROLBAR:IdleWorker", tooltip="TOOLTIP:IdleWorker", font_size=8))
     root.add(doc.button("ButtonPlaceBeacon", (146, 526, 198, 548), "CONTROLBAR:PlaceBeacon", tooltip="TOOLTIP:PlaceBeacon", font_size=8))
-    root.add(doc.button("ButtonGeneral", (146, 552, 198, 574), "CONTROLBAR:GeneralPowers", tooltip="TOOLTIP:GeneralPowers", image="BarButtonGenStarON", font_size=8))
+    root.add(doc.button("ButtonGeneral", (146, 552, 198, 574), None, tooltip="TOOLTIP:GeneralPowers", image="BarButtonGenStarON", font_size=8))
     root.add(doc.button("PopupCommunicator", (146, 578, 198, 596), "CONTROLBAR:Communicator", font_size=8))
 
     # Power bar & Cash / Experience readout
@@ -69,7 +69,7 @@ def build_control_bar() -> WndDocument:
 
     # Unit selected portrait + stats + upgrades
     sel = root.add(doc.panel("WinUnitSelected", (226, 512, 344, 594), color=THEME_BG_PANEL, border=THEME_BORDER))
-    sel.add(doc.button("ButtonLarge", (230, 516, 286, 570), image="NoImage", color=(20, 28, 40, 240), border=THEME_AMBER_DIM))
+    sel.add(doc.button("ButtonLarge", (230, 516, 286, 570), image="BarButtonGenStarON", color=(20, 28, 40, 240), border=THEME_AMBER_DIM))
     sel.add(doc.button("ButtonMedium", (290, 516, 338, 550), image="NoImage", color=(20, 28, 40, 240), border=THEME_BORDER))
     sel.add(doc.button("ButtonSmall", (290, 554, 338, 570), image="NoImage", color=(20, 28, 40, 240), border=THEME_BORDER))
     sel.add(doc.panel("WinUAttack", (230, 572, 246, 590), color=THEME_BG_TRANS, border=THEME_BORDER, status="ENABLED+NOINPUT"))
@@ -88,7 +88,7 @@ def build_control_bar() -> WndDocument:
         col = (idx - 1) % 6
         bx = 352 + col * 43
         by = 497 + row * 32
-        cmd.add(doc.button(f"ButtonCommand{idx:02d}", (bx, by, bx + 40, by + 30), image="NoImage", hilite_image="Cameo_hilited", font_size=7))
+        cmd.add(doc.button(f"ButtonCommand{idx:02d}", (bx, by, bx + 40, by + 30), image="NoImage", hilite_image="Cameo_hilited", status="ENABLED+IMAGE", draw_cb="W3DGadgetPushButtonImageDraw", font_size=7))
         cmd.add(doc.panel(f"CommandMarker{idx:02d}", (bx, by, bx + 40, by + 30), color=THEME_BG_TRANS, border=THEME_BG_TRANS, status="ENABLED+NOINPUT+HIDDEN"))
 
     # Production Queue Window (9 slots)
@@ -98,7 +98,7 @@ def build_control_bar() -> WndDocument:
         col = (idx - 1) % 3
         qx = 622 + col * 32
         qy = 499 + row * 31
-        pq.add(doc.button(f"ButtonQueue{idx:02d}", (qx, qy, qx + 29, qy + 28), image="NoImage", hilite_image="Cameo_hilited", font_size=7))
+        pq.add(doc.button(f"ButtonQueue{idx:02d}", (qx, qy, qx + 29, qy + 28), image="NoImage", hilite_image="Cameo_hilited", status="ENABLED+IMAGE", draw_cb="W3DGadgetPushButtonImageDraw", font_size=7))
 
     # Cameo Window / Right HUD
     root.add(doc.panel("CameoWindow", (724, 496, 794, 594), color=THEME_BG_PANEL, border=THEME_BORDER, draw_cb="W3DCameoMovieDraw"))
@@ -126,7 +126,7 @@ def build_control_bar() -> WndDocument:
     opl = root.add(doc.panel("ObserverPlayerListWindow", (610, 40, 796, 260), color=THEME_BG, border=THEME_AMBER, status="ENABLED+HIDDEN", sys_cb="ControlBarObserverSystem"))
     for i in range(8):
         py = 48 + i * 24
-        opl.add(doc.button(f"ButtonPlayer{i}", (616, py, 646, py + 20), f"{i+1}", font_size=8))
+        opl.add(doc.button(f"ButtonPlayer{i}", (616, py, 646, py + 20), f"NUMBER:{i+1}", font_size=8))
         opl.add(doc.label(f"StaticTextPlayer{i}", (650, py, 790, py + 20), "CONTROLBAR:ObserverName", font_size=8))
     opl.add(doc.button("ButtonCancel", (660, 238, 746, 256), "GUI:Close", font_size=8))
 
@@ -143,6 +143,28 @@ def build_control_bar() -> WndDocument:
     return doc
 
 
+def build_control_bar_shortcut() -> WndDocument:
+    """Floating Special Power shortcut bar loaded via PlayerTemplate SpecialPowerShortcutWinName."""
+    doc = WndDocument("ControlBarShortcut.wnd")
+    root = doc.add_root(doc.panel(
+        "GenPowersShortcutBarParent", (280, 396, 780, 466),
+        color=THEME_BG, border=THEME_AMBER, draw_cb="W3DGameWinDefaultDraw",
+    ))
+    # MAX_SPECIAL_POWER_SHORTCUTS = 11 in ControlBar.h; population hides unused slots.
+    for i in range(1, 12):
+        x0 = 288 + (i - 1) * 44
+        parent = root.add(doc.panel(
+            f"ButtonParent{i}", (x0, 404, x0 + 38, 458),
+            color=THEME_BG_PANEL, border=THEME_BORDER,
+        ))
+        parent.add(doc.button(
+            f"ButtonCommand{i}", (x0 + 2, 406, x0 + 36, 456),
+            image="NoImage", hilite_image="Cameo_hilited",
+            status="ENABLED+IMAGE", draw_cb="W3DGadgetPushButtonImageDraw", font_size=7,
+        ))
+    return doc
+
+
 def build_generals_exp_points() -> WndDocument:
     doc = WndDocument("GeneralsExpPoints.wnd")
     root = doc.add_root(doc.panel("GenExpParent", (160, 80, 640, 456), color=THEME_BG, border=THEME_AMBER, inp_cb="GeneralsExpPointsInput"))
@@ -154,15 +176,15 @@ def build_generals_exp_points() -> WndDocument:
     # Rank 1 (4 buttons), Rank 3 (15 buttons), Rank 8 (4 buttons)
     for i in range(4):
         bx = 186 + i * 108
-        root.add(doc.button(f"ButtonRank1Number{i}", (bx, 186, bx + 92, 232), f"R1-{i+1}", image="BarButtonGenStarON", font_size=8))
+        root.add(doc.button(f"ButtonRank1Number{i}", (bx, 186, bx + 92, 232), None, image="BarButtonGenStarON", font_size=8))
     for i in range(15):
         r, c = divmod(i, 5)
         bx = 186 + c * 88
         by = 246 + r * 44
-        root.add(doc.button(f"ButtonRank3Number{i}", (bx, by, bx + 78, by + 38), f"R3-{i+1}", font_size=7))
+        root.add(doc.button(f"ButtonRank3Number{i}", (bx, by, bx + 78, by + 38), None, font_size=7))
     for i in range(4):
         bx = 186 + i * 108
-        root.add(doc.button(f"ButtonRank8Number{i}", (bx, 392, bx + 92, 438), f"R8-{i+1}", image="BarButtonGenStarON", font_size=8))
+        root.add(doc.button(f"ButtonRank8Number{i}", (bx, 392, bx + 92, 438), None, image="BarButtonGenStarON", font_size=8))
     return doc
 
 
@@ -204,18 +226,31 @@ def build_ime_status() -> WndDocument:
 
 def build_diplomacy() -> WndDocument:
     doc = WndDocument("Diplomacy.wnd")
-    root = doc.add_root(doc.panel("DiplomacyParent", (140, 80, 660, 440), color=THEME_BG, border=THEME_AMBER, sys_cb="DiplomacySystem", inp_cb="DiplomacyInput"))
-    root.add(doc.label("StaticTextTitle", (156, 90, 420, 118), "GUI:DiplomacyTitle", font_size=13, font_bold=1, text_color=THEME_AMBER_HI))
-    root.add(doc.radio("RadioButtonInGame", (156, 122, 276, 146), "GUI:InGame", group=1))
-    root.add(doc.radio("RadioButtonBuddies", (282, 122, 402, 146), "GUI:Buddies", group=1))
-    root.add(doc.button("ButtonHide", (560, 92, 646, 118), "GUI:Hide"))
-    ig = root.add(doc.panel("InGameParent", (156, 152, 644, 424), color=THEME_BG_PANEL, border=THEME_BORDER))
-    ig.add(doc.listbox("ListboxSolo", (166, 162, 634, 414)))
-    sol = root.add(doc.panel("SoloParent", (156, 152, 644, 424), color=THEME_BG_PANEL, border=THEME_BORDER, status="ENABLED+HIDDEN"))
-    bud = root.add(doc.panel("BuddiesParent", (156, 152, 644, 424), color=THEME_BG_PANEL, border=THEME_BORDER, status="ENABLED+HIDDEN"))
-    bud.add(doc.listbox("ListboxBuddies", (166, 162, 340, 384)))
-    bud.add(doc.listbox("ListboxBuddyChat", (348, 162, 634, 384), autoscroll=1))
-    bud.add(doc.text_entry("TextEntryChat", (348, 390, 634, 414), maxlen=128))
+    root = doc.add_root(doc.panel("DiplomacyParent", (110, 40, 690, 560), color=THEME_BG, border=THEME_AMBER, sys_cb="DiplomacySystem", inp_cb="DiplomacyInput"))
+    root.add(doc.label("StaticTextTitle", (126, 50, 430, 78), "GUI:DiplomacyTitle", font_size=13, font_bold=1, text_color=THEME_AMBER_HI))
+    root.add(doc.radio("RadioButtonInGame", (126, 84, 246, 108), "GUI:InGame", group=1))
+    root.add(doc.radio("RadioButtonBuddies", (252, 84, 372, 108), "GUI:Buddies", group=1))
+    root.add(doc.button("ButtonHide", (600, 52, 674, 78), "GUI:Hide"))
+    ig = root.add(doc.panel("InGameParent", (126, 112, 674, 544), color=THEME_BG_PANEL, border=THEME_BORDER))
+    ig.add(doc.label("StaticTextPlayerHeader", (136, 120, 276, 140), "GUI:Players", font_size=8, font_bold=1, text_color=THEME_AMBER))
+    ig.add(doc.label("StaticTextSideHeader", (280, 120, 390, 140), "GUI:Faction", font_size=8, font_bold=1, text_color=THEME_AMBER))
+    ig.add(doc.label("StaticTextTeamHeader", (394, 120, 454, 140), "GUI:Team", font_size=8, font_bold=1, text_color=THEME_AMBER))
+    ig.add(doc.label("StaticTextStatusHeader", (458, 120, 556, 140), "GUI:Status", font_size=8, font_bold=1, text_color=THEME_AMBER))
+    # MAX_SLOTS = 8 rows populated at runtime by PopulateInGameDiplomacyPopup()
+    for i in range(8):
+        y = 146 + i * 29
+        ig.add(doc.label(f"StaticTextPlayer{i}", (136, y, 276, y + 22), "", font_size=9))
+        ig.add(doc.label(f"StaticTextSide{i}", (280, y, 390, y + 22), "", font_size=9))
+        ig.add(doc.label(f"StaticTextTeam{i}", (394, y, 454, y + 22), "", font_size=9))
+        ig.add(doc.label(f"StaticTextStatus{i}", (458, y, 556, y + 22), "", font_size=9))
+        ig.add(doc.button(f"ButtonMute{i}", (560, y, 610, y + 22), "GUI:Mute", status="ENABLED+HIDDEN", font_size=7))
+        ig.add(doc.button(f"ButtonUnMute{i}", (614, y, 664, y + 22), "GUI:Unmute", status="ENABLED+HIDDEN", font_size=7))
+    solo = root.add(doc.panel("SoloParent", (126, 112, 674, 544), color=THEME_BG_PANEL, border=THEME_BORDER, status="ENABLED+HIDDEN"))
+    solo.add(doc.listbox("ListboxSolo", (136, 122, 664, 534)))
+    bud = root.add(doc.panel("BuddiesParent", (126, 112, 674, 544), color=THEME_BG_PANEL, border=THEME_BORDER, status="ENABLED+HIDDEN"))
+    bud.add(doc.listbox("ListboxBuddies", (136, 122, 310, 492)))
+    bud.add(doc.listbox("ListboxBuddyChat", (318, 122, 664, 492), autoscroll=1))
+    bud.add(doc.text_entry("TextEntryChat", (318, 498, 664, 532), maxlen=128))
     return doc
 
 
@@ -400,10 +435,10 @@ def build_skirmish_game_options() -> WndDocument:
     for i in range(8):
         mx = 524 + (i % 4) * 58
         my = 104 + (i // 4) * 90
-        map_win.add(doc.button(f"ButtonMapStartPosition{i}", (mx, my, mx + 24, my + 24), f"{i+1}", font_size=9))
-        map_win.add(doc.button(f"ButtonStartPosition{i}", (mx, my + 28, mx + 24, my + 52), f"{i+1}", font_size=9, status="ENABLED+HIDDEN"))
+        map_win.add(doc.button(f"ButtonMapStartPosition{i}", (mx, my, mx + 24, my + 24), f"NUMBER:{i+1}", font_size=9))
+        map_win.add(doc.button(f"ButtonStartPosition{i}", (mx, my + 28, mx + 24, my + 52), f"NUMBER:{i+1}", font_size=9, status="ENABLED+HIDDEN"))
 
-    root.add(doc.text_entry("TextEntryMapDisplay", (510, 322, 772, 346), status="ENABLED+NOINPUT"))
+    root.add(doc.label("TextEntryMapDisplay", (510, 322, 772, 346), "", centered=True, font_size=10, color=THEME_BG_PANEL, border=THEME_BORDER))
     root.add(doc.button("ButtonSelectMap", (510, 352, 772, 382), "GUI:SelectMap"))
 
     # SubParent settings & stats
@@ -444,7 +479,7 @@ def build_map_select_menu(filename: str, parent_name: str, init_p: str, update_p
     for i in range(8):
         mx = 428 + (i % 4) * 68
         my = 152 + (i // 4) * 120
-        mp.add(doc.button(f"ButtonMapStartPosition{i}", (mx, my, mx + 24, my + 24), f"{i+1}", font_size=9))
+        mp.add(doc.button(f"ButtonMapStartPosition{i}", (mx, my, mx + 24, my + 24), f"NUMBER:{i+1}", font_size=9))
     root.add(doc.button("ButtonBack", (80, 504, 224, 540), "GUI:Back"))
     root.add(doc.button("ButtonOK", (576, 504, 720, 540), "GUI:OK"))
     return doc
@@ -454,24 +489,48 @@ def build_load_screen(filename: str, parent_name: str, extra: str = "shell") -> 
     doc = WndDocument(filename)
     img = "TitleScreen" if extra == "shell" else "LoadScreen_Coalition"
     root = doc.add_root(doc.panel(parent_name, (0, 0, 800, 600), color=THEME_BG_SOLID, border=THEME_BG_TRANS, image=img))
+    if extra in ("mp", "gs"):
+        # Multiplayer/GameSpy load screen: 8 indexed player rows + map start spot buttons
+        root.add(doc.panel("LocalGeneralPortrait", (40, 40, 200, 200), color=THEME_BG_PANEL, border=THEME_AMBER))
+        root.add(doc.label("LocalGeneralName", (40, 208, 280, 236), "GUI:Title", font_size=12, font_bold=1))
+        root.add(doc.label("LocalGeneralFeatures", (40, 240, 360, 312), "GUI:Subtitle", font_size=9))
+        mp_preview = root.add(doc.panel("WinMapPreview", (440, 40, 760, 316), color=THEME_BG_PANEL, border=THEME_AMBER, draw_cb="W3DDrawMapPreview"))
+        for i in range(8):
+            mx = 458 + (i % 4) * 72
+            my = 64 + (i // 4) * 110
+            mp_preview.add(doc.button(f"ButtonMapStartPosition{i}", (mx, my, mx + 28, my + 28), f"NUMBER:{i+1}", font_size=8))
+        root.add(doc.label("StaticTextPlayersHeader", (40, 326, 180, 344), "GUI:Players", font_size=8, font_bold=1, text_color=THEME_AMBER))
+        root.add(doc.label("StaticTextSideHeader", (184, 326, 280, 344), "GUI:Faction", font_size=8, font_bold=1, text_color=THEME_AMBER))
+        root.add(doc.label("StaticTextTeamHeader", (284, 326, 344, 344), "GUI:Team", font_size=8, font_bold=1, text_color=THEME_AMBER))
+        for i in range(8):
+            y = 348 + i * 22
+            root.add(doc.label(f"StaticTextPlayer{i}", (40, y, 180, y + 18), "", font_size=8))
+            root.add(doc.label(f"StaticTextSide{i}", (184, y, 280, y + 18), "", font_size=8))
+            root.add(doc.label(f"StaticTextTeam{i}", (284, y, 344, y + 18), "", font_size=8))
+            root.add(doc.progress_bar(f"ProgressLoad{i}", (350, y, 760, y + 16), image="LoadingBar_Progress"))
+        root.add(doc.label("StaticTextLoading", (200, 528, 600, 550), "GUI:Loading", centered=True, font_size=13, font_bold=1, text_color=THEME_AMBER_HI))
+        root.add(doc.progress_bar("ProgressLoad", (100, 554, 700, 578), image="LoadingBar_Progress"))
+        root.add(doc.label("Percent", (360, 580, 440, 598), "0%", centered=True, font_size=9))
+        return doc
     root.add(doc.label("StaticTextLoading", (200, 476, 600, 504), "GUI:Loading", centered=True, font_size=14, font_bold=1, text_color=THEME_AMBER_HI))
     root.add(doc.progress_bar("ProgressLoad", (100, 508, 700, 534), image="LoadingBar_Progress"))
     root.add(doc.label("Percent", (360, 538, 440, 560), "0%", centered=True, font_size=10))
     root.add(doc.label("StaticTextLegal", (40, 566, 760, 592), "GUI:Legal", centered=True, font_size=8, text_color=THEME_TEXT_DIM))
     if extra == "sp":
         root.add(doc.panel("WindowHead", (40, 60, 200, 220), color=THEME_BG_PANEL, border=THEME_AMBER))
-        root.add(doc.panel("ObjectivesWin", (220, 60, 760, 220), color=THEME_BG, border=THEME_BORDER))
+        obj = root.add(doc.panel("ObjectivesWin", (220, 60, 760, 220), color=THEME_BG, border=THEME_BORDER))
+        for i in range(5):
+            ly = 70 + i * 26
+            obj.add(doc.label(f"StaticTextLine{i}", (232, ly, 748, ly + 22), "", font_size=9))
         root.add(doc.panel("WindowCameo1", (60, 260, 140, 340), color=THEME_BG_PANEL, border=THEME_BORDER))
         root.add(doc.panel("WindowCameo2", (160, 260, 240, 340), color=THEME_BG_PANEL, border=THEME_BORDER))
         root.add(doc.panel("WindowCameo3", (260, 260, 340, 340), color=THEME_BG_PANEL, border=THEME_BORDER))
         root.add(doc.panel("WindowHiliteCameo", (58, 258, 142, 342), color=THEME_BG_TRANS, border=THEME_AMBER))
-        root.add(doc.label("StaticTextCameoText", (60, 348, 340, 376), "GUI:Title", font_size=10))
-        root.add(doc.label("StaticTextCameoText3", (60, 380, 340, 408), "GUI:Subtitle", font_size=9))
-    elif extra in ("mp", "gs"):
-        root.add(doc.panel("LocalGeneralPortrait", (40, 60, 200, 220), color=THEME_BG_PANEL, border=THEME_AMBER))
-        root.add(doc.label("LocalGeneralName", (40, 228, 240, 256), "GUI:Title", font_size=12, font_bold=1))
-        root.add(doc.label("LocalGeneralFeatures", (40, 260, 340, 320), "GUI:Subtitle", font_size=9))
-        root.add(doc.panel("WinMapPreview", (440, 60, 760, 380), color=THEME_BG_PANEL, border=THEME_AMBER, draw_cb="W3DDrawMapPreview"))
+        root.add(doc.label("StaticTextCameoText0", (60, 346, 132, 372), "", font_size=8))
+        root.add(doc.label("StaticTextCameoText1", (160, 346, 232, 372), "", font_size=8))
+        root.add(doc.label("StaticTextCameoText2", (260, 346, 332, 372), "", font_size=8))
+        root.add(doc.label("StaticTextCameoText", (60, 380, 340, 404), "", font_size=9))
+        root.add(doc.label("StaticTextCameoText3", (60, 412, 340, 436), "", font_size=9))
     elif extra == "challenge":
         root.add(doc.panel("VersusBackdrop", (0, 0, 800, 600), color=THEME_BG_TRANS, border=THEME_BG_TRANS, status="ENABLED+NOINPUT"))
         for side, ox in (("Left", 40), ("Right", 500)):
@@ -489,22 +548,31 @@ def build_load_screen(filename: str, parent_name: str, extra: str = "shell") -> 
 
 def build_map_transfer_screen() -> WndDocument:
     doc = WndDocument("MapTransferScreen.wnd")
-    root = doc.add_root(doc.panel("MapTransferParent", (160, 200, 640, 400), color=THEME_BG, border=THEME_AMBER))
-    root.add(doc.label("StaticTextTitle", (180, 216, 620, 248), "GUI:TransferringMap", centered=True, font_size=14, font_bold=1, text_color=THEME_AMBER_HI))
-    root.add(doc.label("StaticTextCurrentFile", (180, 264, 620, 294), "GUI:File", centered=True, font_size=10))
-    root.add(doc.label("StaticTextTimeout", (180, 312, 620, 342), "GUI:Timeout", centered=True, font_size=10))
+    root = doc.add_root(doc.panel("MapTransferParent", (110, 60, 690, 540), color=THEME_BG, border=THEME_AMBER))
+    root.add(doc.label("StaticTextTitle", (130, 76, 670, 106), "GUI:TransferringMap", centered=True, font_size=14, font_bold=1, text_color=THEME_AMBER_HI))
+    root.add(doc.label("StaticTextCurrentFile", (130, 114, 670, 142), "GUI:File", centered=True, font_size=10))
+    root.add(doc.label("StaticTextTimeout", (130, 148, 670, 176), "GUI:Timeout", centered=True, font_size=10))
+    for i in range(8):
+        y = 192 + i * 30
+        root.add(doc.label(f"StaticTextPlayer{i}", (130, y, 280, y + 22), "", font_size=9))
+        root.add(doc.progress_bar(f"ProgressLoad{i}", (286, y + 2, 540, y + 20), image="LoadingBar_Progress"))
+        root.add(doc.label(f"StaticTextProgress{i}", (546, y, 670, y + 22), "", font_size=9))
+    root.add(doc.label("StaticTextLoading", (130, 446, 670, 470), "GUI:Loading", centered=True, font_size=11, font_bold=1, text_color=THEME_AMBER_HI))
     return doc
 
 
 def build_message_box(filename: str, sys_cb: str) -> WndDocument:
     doc = WndDocument(filename)
-    root = doc.add_root(doc.panel("MessageBoxParent", (190, 190, 610, 410), color=THEME_BG, border=THEME_AMBER, sys_cb=sys_cb))
+    bg = THEME_BG_SOLID if filename == "QuitMessageBox.wnd" else THEME_BG
+    root = doc.add_root(doc.panel("MessageBoxParent", (190, 190, 610, 410), color=bg, border=THEME_AMBER, sys_cb=sys_cb))
     root.add(doc.label("StaticTextTitle", (210, 206, 590, 236), "GUI:Message", centered=True, font_size=13, font_bold=1, text_color=THEME_AMBER_HI))
     root.add(doc.label("StaticTextMessage", (210, 248, 590, 340), "GUI:QuitConfirmMsg", centered=True, font_size=10))
-    root.add(doc.button("ButtonOk", (340, 354, 460, 388), "GUI:OK"))
-    root.add(doc.button("ButtonYes", (250, 354, 370, 388), "GUI:Yes"))
-    root.add(doc.button("ButtonNo", (430, 354, 550, 388), "GUI:No"))
-    root.add(doc.button("ButtonCancel", (340, 354, 460, 388), "GUI:Cancel", status="ENABLED+HIDDEN"))
+    # gogoMessageBox() repositions and unhides only the buttons matching the flags.
+    # ButtonOk slot 0 = x 214..304, ButtonNo slot 1 = x 410..500, ButtonCancel slot 2 = x 508..598.
+    root.add(doc.button("ButtonOk", (214, 354, 304, 388), "GUI:OK", status="ENABLED+HIDDEN"))
+    root.add(doc.button("ButtonYes", (214, 354, 304, 388), "GUI:Yes", status="ENABLED+HIDDEN"))
+    root.add(doc.button("ButtonNo", (410, 354, 500, 388), "GUI:No", status="ENABLED+HIDDEN"))
+    root.add(doc.button("ButtonCancel", (508, 354, 598, 388), "GUI:Cancel", status="ENABLED+HIDDEN"))
     return doc
 
 
@@ -543,7 +611,7 @@ def build_options_menu() -> WndDocument:
         ("SliderMusicVolume", "GUI:MusicVolume", 0, 100),
         ("SliderSFXVolume", "GUI:SFXVolume", 0, 100),
         ("SliderVoiceVolume", "GUI:VoiceVolume", 0, 100),
-        ("LowResSlider", "GUI:LowResSlider", 0, 100),
+        ("LowResSlider", "GUI:LowResSlider", 0, 2),
         ("ParticleCapSlider", "GUI:ParticleCap", 100, 3000),
     ]):
         yy = 160 + idx * 30
@@ -551,10 +619,13 @@ def build_options_menu() -> WndDocument:
         root.add(doc.slider(sname, (166, yy + 2, 360, yy + 20), min_val=ymin, max_val=ymax))
 
     # Network & controls
+    root.add(doc.label("StaticTextIPLabel", (28, 378, 160, 400), "GUI:IPAddress", font_size=9))
     root.add(doc.combobox("ComboBoxIP", (166, 376, 360, 400)))
+    root.add(doc.label("StaticTextOnlineIPLabel", (28, 408, 160, 430), "GUI:OnlineIP", font_size=9))
     root.add(doc.combobox("ComboBoxOnlineIP", (166, 406, 360, 430)))
     root.add(doc.label("StaticTextHTTPProxy", (28, 438, 160, 460), "GUI:HTTPProxy", font_size=9))
     root.add(doc.text_entry("TextEntryHTTPProxy", (166, 436, 360, 460)))
+    root.add(doc.label("StaticTextFirewallPortLabel", (28, 468, 160, 490), "GUI:FirewallPortOverride", font_size=9))
     root.add(doc.text_entry("TextEntryFirewallPortOverride", (166, 466, 280, 490), numerical=1))
     root.add(doc.button("ButtonFirewallRefresh", (288, 466, 360, 490), "GUI:Refresh", font_size=8))
 
@@ -576,13 +647,12 @@ def build_options_menu() -> WndDocument:
         ("CheckDoubleClickAttackMove", "GUI:DoubleClickAttack"),
         ("CheckAudioHardware", "GUI:AudioHardware"),
         ("CheckAudioSurround", "GUI:AudioSurround"),
-        ("CheckSendDelay", "GUI:SendDelay"),
         ("CheckLanguageFilter", "GUI:LanguageFilter"),
         ("CheckBoxUseCamera", "GUI:UseCamera"),
         ("CheckBoxSaveCamera", "GUI:SaveCamera"),
         ("CheckBoxMoveAnchor", "GUI:MoveAnchor"),
         ("CheckBoxDrawAnchor", "GUI:DrawAnchor"),
-        ("Retaliation", "GUI:Confirm"),
+        ("Retaliation", "GUI:Retaliation"),
     ]
     for idx, (cname, ctxt) in enumerate(checks):
         col = idx // 12
@@ -590,6 +660,8 @@ def build_options_menu() -> WndDocument:
         cx = 392 + col * 196
         cy = 58 + row * 28
         root.add(doc.checkbox(cname, (cx, cy, cx + 188, cy + 24), ctxt))
+    # Hidden legacy widget still looked up (and immediately hidden) by OptionsMenu.cpp.
+    root.add(doc.checkbox("CheckSendDelay", (588, 338, 776, 362), "GUI:NetworkSendDelay", status="ENABLED+HIDDEN"))
 
     # Hidden advanced display subpanel
     adv = root.add(doc.panel("WinAdvancedDisplayOptions", (200, 120, 600, 460), color=THEME_BG, border=THEME_AMBER, status="ENABLED+HIDDEN"))
@@ -640,9 +712,27 @@ def build_score_screen() -> WndDocument:
     gp.add(doc.panel("BigPortrait", (36, 76, 204, 244), color=THEME_BG_PANEL, border=THEME_AMBER))
     gp.add(doc.label("GeneralRemarks", (220, 76, 760, 148), "GUI:Legal", font_size=10))
     gp.add(doc.label("StaticTextWarSchool", (220, 156, 760, 178), "GUI:WarSchool", font_size=10, font_bold=1, text_color=THEME_AMBER))
-    gp.add(doc.listbox("ListboxWarschoolAdvice", (220, 182, 760, 336)))
-    gp.add(doc.panel("ChatBoxBorder", (36, 348, 760, 496), color=THEME_BG_PANEL, border=THEME_BORDER))
-    gp.add(doc.listbox("ListboxChatWindowScoreScreen", (44, 356, 752, 462), autoscroll=1))
+    gp.add(doc.listbox("ListboxWarschoolAdvice", (220, 182, 760, 250)))
+    score_columns = [
+        ("StaticTextPlayer", 220, 312),
+        ("StaticTextObserver", 312, 354),
+        ("StaticTextUnitsBuilt", 354, 394),
+        ("StaticTextUnitsLost", 394, 434),
+        ("StaticTextUnitsDestroyed", 434, 486),
+        ("StaticTextBuildingsBuilt", 486, 526),
+        ("StaticTextBuildingsLost", 526, 566),
+        ("StaticTextBuildingsDestroyed", 566, 618),
+        ("StaticTextResources", 618, 662),
+        ("StaticTextScore", 662, 702),
+        ("GameWindowWinner", 702, 728),
+    ]
+    for i in range(8):
+        sy = 258 + i * 16
+        for prefix, x0, x1 in score_columns:
+            gp.add(doc.label(f"{prefix}{i}", (x0, sy, x1, sy + 14), "", font_size=7, status="ENABLED+HIDDEN"))
+        gp.add(doc.button(f"ButtonAdd{i}", (732, sy, 760, sy + 14), "GUI:Add", status="ENABLED+HIDDEN", font_size=7))
+    gp.add(doc.panel("ChatBoxBorder", (36, 396, 760, 496), color=THEME_BG_PANEL, border=THEME_BORDER))
+    gp.add(doc.listbox("ListboxChatWindowScoreScreen", (44, 402, 752, 460), autoscroll=1))
     gp.add(doc.text_entry("TextEntryChat", (44, 466, 610, 490), maxlen=128))
     gp.add(doc.button("ButtonEmote", (616, 466, 682, 490), "GUI:Send", font_size=8))
     gp.add(doc.button("ButtonBuddy", (688, 466, 752, 490), "GUI:Buddies", font_size=8))
@@ -738,12 +828,17 @@ def build_challenge_menu() -> WndDocument:
     root.add(doc.panel("MainBackdrop", (0, 0, 800, 600), color=THEME_BG_TRANS, border=THEME_BG_TRANS, status="ENABLED+NOINPUT"))
     gp = root.add(doc.panel("GadgetParent", (24, 24, 776, 576), color=THEME_BG, border=THEME_AMBER))
     gp.add(doc.label("StaticTextTitle", (40, 36, 460, 70), "GUI:ChallengeTitle", font_size=18, font_bold=1, text_color=THEME_AMBER_HI))
-    bio = gp.add(doc.panel("GeneralsBioParent", (420, 80, 760, 480), color=THEME_BG_PANEL, border=THEME_BORDER))
-    bio.add(doc.panel("BioPortrait", (440, 96, 600, 256), color=THEME_BG_SOLID, border=THEME_AMBER))
-    bio.add(doc.label("BioNameEntry", (440, 270, 740, 298), "GUI:Title", font_size=12, font_bold=1))
-    bio.add(doc.label("BioDOBEntry", (440, 304, 740, 330), "", font_size=9))
-    bio.add(doc.label("BioBirthplaceEntry", (440, 336, 740, 362), "", font_size=9))
-    bio.add(doc.label("BioStrategyEntry", (440, 368, 740, 464), "GUI:Subtitle", font_size=9))
+    for i in range(12):
+        gcol, grow = i % 4, i // 4
+        gx = 24 + gcol * 132
+        gy = 104 + grow * 136
+        gp.add(doc.checkbox(f"GeneralPosition{i}", (gx, gy, gx + 128, gy + 128), status="ENABLED+IMAGE+HIDDEN"))
+    bio = gp.add(doc.panel("GeneralsBioParent", (430, 80, 760, 480), color=THEME_BG_PANEL, border=THEME_BORDER))
+    bio.add(doc.panel("BioPortrait", (448, 96, 576, 224), color=THEME_BG_SOLID, border=THEME_AMBER))
+    bio.add(doc.label("BioNameEntry", (448, 244, 744, 272), "GUI:Title", font_size=12, font_bold=1))
+    bio.add(doc.label("BioDOBEntry", (448, 282, 744, 308), "", font_size=9))
+    bio.add(doc.label("BioBirthplaceEntry", (448, 316, 744, 342), "", font_size=9))
+    bio.add(doc.label("BioStrategyEntry", (448, 356, 744, 452), "GUI:Subtitle", font_size=9))
     gp.add(doc.button("ButtonBack", (40, 512, 180, 550), "GUI:Back"))
     gp.add(doc.button("ButtonPlay", (616, 512, 760, 550), "GUI:Play"))
     return doc
@@ -808,12 +903,21 @@ def build_lan_game_options() -> WndDocument:
     root.add(doc.label("StaticTextTitle", (24, 16, 480, 48), "GUI:LanSetupTitle", font_size=18, font_bold=1, text_color=THEME_AMBER_HI))
     for i in range(8):
         y = 64 + i * 28
-        root.add(doc.combobox(f"ComboBoxPlayer{i}", (24, y, 212, y + 24)))
-        root.add(doc.combobox(f"ComboBoxColor{i}", (216, y, 272, y + 24)))
-        root.add(doc.combobox(f"ComboBoxPlayerTemplate{i}", (278, y, 412, y + 24)))
-        root.add(doc.combobox(f"ComboBoxTeam{i}", (418, y, 492, y + 24)))
-    root.add(doc.panel("MapWindow", (510, 64, 772, 286), color=(14, 20, 30, 240), border=THEME_AMBER, draw_cb="W3DDrawMapPreview"))
-    root.add(doc.text_entry("TextEntryMapDisplay", (510, 294, 772, 318), status="ENABLED+NOINPUT"))
+        root.add(doc.combobox(f"ComboBoxPlayer{i}", (24, y, 190, y + 24)))
+        root.add(doc.combobox(f"ComboBoxColor{i}", (194, y, 244, y + 24)))
+        root.add(doc.combobox(f"ComboBoxPlayerTemplate{i}", (248, y, 366, y + 24)))
+        root.add(doc.combobox(f"ComboBoxTeam{i}", (370, y, 426, y + 24)))
+        root.add(doc.button(
+            f"ButtonAccept{i}", (430, y, 474, y + 24), "GUI:Accept",
+            status="ENABLED" if i == 0 else "ENABLED+HIDDEN", font_size=8,
+        ))
+    map_win = root.add(doc.panel("MapWindow", (510, 64, 772, 286), color=(14, 20, 30, 240), border=THEME_AMBER, draw_cb="W3DDrawMapPreview"))
+    for i in range(8):
+        mx = 524 + (i % 4) * 60
+        my = 86 + (i // 4) * 110
+        map_win.add(doc.button(f"ButtonMapStartPosition{i}", (mx, my, mx + 24, my + 24), f"NUMBER:{i+1}", font_size=9))
+        map_win.add(doc.button(f"ButtonStartPosition{i}", (mx, my, mx + 24, my + 24), f"NUMBER:{i+1}", status="ENABLED+HIDDEN", font_size=9))
+    root.add(doc.label("TextEntryMapDisplay", (510, 294, 772, 318), "", centered=True, font_size=10, color=THEME_BG_PANEL, border=THEME_BORDER))
     root.add(doc.button("ButtonSelectMap", (510, 326, 772, 356), "GUI:SelectMap"))
     root.add(doc.combobox("ComboBoxStartingCash", (510, 366, 772, 392)))
     root.add(doc.checkbox("CheckboxLimitSuperweapons", (510, 400, 772, 424), "GUI:LimitSuperweapons"))
@@ -910,6 +1014,7 @@ def generate_all(out_dir: Path) -> Dict[str, int]:
     docs = {
         # In-game / root Window/*.wnd
         "Window/ControlBar.wnd": build_control_bar(),
+        "Window/ControlBarShortcut.wnd": build_control_bar_shortcut(),
         "Window/GeneralsExpPoints.wnd": build_generals_exp_points(),
         "Window/ControlBarPopupDescription.wnd": build_control_bar_popup_desc(),
         "Window/ReplayControl.wnd": build_replay_control(),
