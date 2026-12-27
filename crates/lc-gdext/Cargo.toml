@@ -10,6 +10,9 @@ authors.workspace = true
 name = "lc_gdext"
 crate-type = ["cdylib"]
 
+[lints]
+workspace = true
+
 [dependencies]
 godot.workspace = true
 lc-math.workspace = true

@@ -10,6 +10,9 @@ authors.workspace = true
 name = "lc-soak"
 path = "src/main.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 lc-math.workspace = true
 lc-sim.workspace = true
