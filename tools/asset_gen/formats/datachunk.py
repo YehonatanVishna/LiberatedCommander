@@ -210,6 +210,8 @@ class DataChunkReader:
         self._read_toc()
 
     def _read_raw(self, n: int) -> bytes:
+        if n < 0:
+            raise ValueError(f"negative read length {n}")
         if self._pos + n > len(self._data):
             raise EOFError(f"Attempted to read {n} bytes at offset {self._pos} (len={len(self._data)})")
         chunk = self._data[self._pos : self._pos + n]
@@ -244,9 +246,13 @@ class DataChunkReader:
         if sym_id not in self._id_to_name:
             raise KeyError(f"Unknown chunk symbol ID: {sym_id}")
         label = self._id_to_name[sym_id]
+        if size < 0:
+            raise ValueError(f"negative chunk size {size} for chunk {label!r}")
         end_pos = self._pos + size
         if end_pos > len(self._data):
             raise EOFError(f"Chunk {label!r} extends past EOF ({end_pos} > {len(self._data)})")
+        if self._stack and end_pos > self._stack[-1][3]:
+            raise ValueError(f"chunk {label!r} extends past parent chunk end")
         self._stack.append((label, version, size, end_pos))
         return label, version, size
 
