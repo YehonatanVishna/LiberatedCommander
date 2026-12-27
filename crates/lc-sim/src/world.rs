@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use std::collections::VecDeque;
+
+use lc_math::{CanonicalWriter, LogicRng, xxhash64};
+use serde::{Deserialize, Serialize};
+
+pub const LOGIC_TICKS_PER_SECOND: u32 = 30;
+
+/// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerTreasury {
+    credits: u32,
+}
+
+impl PlayerTreasury {
+    pub const fn new(initial: u32) -> Self {
+        Self { credits: initial }
+    }
+
+    pub const fn credits(&self) -> u32 {
+        self.credits
+    }
+
+    pub fn deposit(&mut self, amount: u32) {
+        self.credits = self.credits.saturating_add(amount);
+    }
+
+    pub fn try_spend(&mut self, cost: u32) -> bool {
+        if self.credits >= cost {
+            self.credits -= cost;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Player commands queued for simulation and drained in canonical order at tick start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SimCommand {
+    GrantCredits { player: u32, amount: u32 },
+    SpendCredits { player: u32, cost: u32 },
+}
+
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 1;
+pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
+
+/// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorldSnapshot {
+    pub format_version: u32,
+    pub tick: u64,
+    pub seed: u64,
+    pub rng_state: [u64; 4],
+    pub treasuries: Vec<u32>,
+    pub pending_commands: Vec<SimCommand>,
+    pub applied_commands: u64,
+    pub rejected_commands: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotError(&'static str);
+
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "snapshot error: {}", self.0)
+    }
+}
+
+impl std::error::Error for SnapshotError {}
+
+/// Phase 0 deterministic simulation world harness:
+/// fixed 30 Hz tick counter, seeded logic RNG, player treasuries, and FIFO command queue.
+/// Phase 2 expands entity/components around this exact step/hash contract.
+pub struct World {
+    tick: u64,
+    rng: LogicRng,
+    seed: u64,
+    treasuries: Vec<PlayerTreasury>,
+    command_queue: VecDeque<SimCommand>,
+    applied_commands: u64,
+    rejected_commands: u64,
+}
+
+impl World {
+    pub fn new(seed: u64, player_count: u32, starting_credits: u32) -> Self {
+        let count = player_count.min(64) as usize;
+        let mut treasuries = Vec::with_capacity(count);
+        for _ in 0..count {
+            treasuries.push(PlayerTreasury::new(starting_credits));
+        }
+        Self {
+            tick: 0,
+            rng: LogicRng::from_seed(seed),
+            seed,
+            treasuries,
+            command_queue: VecDeque::new(),
+            applied_commands: 0,
+            rejected_commands: 0,
+        }
+    }
+
+    pub const fn tick(&self) -> u64 {
+        self.tick
+    }
+
+    pub const fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    pub fn treasury_credits(&self, player: u32) -> Option<u32> {
+        self.treasuries
+            .get(player as usize)
+            .map(PlayerTreasury::credits)
+    }
+
+    pub fn pending_commands(&self) -> usize {
+        self.command_queue.len()
+    }
+
+    pub fn enqueue_command(&mut self, cmd: SimCommand) -> bool {
+        if self.command_queue.len() >= MAX_PENDING_COMMANDS {
+            return false;
+        }
+        self.command_queue.push_back(cmd);
+        true
+    }
+
+    pub fn step_tick(&mut self) {
+        // Phase 1 of tick: drain commands in FIFO order.
+        while let Some(cmd) = self.command_queue.pop_front() {
+            let applied = match cmd {
+                SimCommand::GrantCredits { player, amount } => {
+                    match self.treasuries.get_mut(player as usize) {
+                        Some(t) => {
+                            t.deposit(amount);
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                SimCommand::SpendCredits { player, cost } => {
+                    match self.treasuries.get_mut(player as usize) {
+                        Some(t) => t.try_spend(cost),
+                        None => false,
+                    }
+                }
+            };
+            if applied {
+                self.applied_commands = self.applied_commands.wrapping_add(1);
+            } else {
+                self.rejected_commands = self.rejected_commands.wrapping_add(1);
+            }
+        }
+
+        // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
+        let _ = self.rng.next_u64();
+        self.tick = self.tick.wrapping_add(1);
+    }
+
+    pub fn step_ticks(&mut self, count: u32) {
+        for _ in 0..count {
+            self.step_tick();
+        }
+    }
+
+    /// Creates a complete serializable snapshot covering every mutable field.
+    pub fn to_snapshot(&self) -> WorldSnapshot {
+        WorldSnapshot {
+            format_version: SNAPSHOT_FORMAT_VERSION,
+            tick: self.tick,
+            seed: self.seed,
+            rng_state: self.rng.state(),
+            treasuries: self
+                .treasuries
+                .iter()
+                .map(PlayerTreasury::credits)
+                .collect(),
+            pending_commands: self.command_queue.iter().cloned().collect(),
+            applied_commands: self.applied_commands,
+            rejected_commands: self.rejected_commands,
+        }
+    }
+
+    /// Restores a `World` from a snapshot, rejecting incompatible versions and oversized tables.
+    pub fn from_snapshot(snap: &WorldSnapshot) -> Result<Self, SnapshotError> {
+        if snap.format_version != SNAPSHOT_FORMAT_VERSION {
+            return Err(SnapshotError("unsupported snapshot format_version"));
+        }
+        if snap.rng_state == [0_u64; 4] {
+            return Err(SnapshotError(
+                "rng_state cannot be all zero (absorbing xoshiro state)",
+            ));
+        }
+        if snap.treasuries.len() > 64 || snap.pending_commands.len() > MAX_PENDING_COMMANDS {
+            return Err(SnapshotError("snapshot table exceeds maximum size"));
+        }
+        Ok(Self {
+            tick: snap.tick,
+            rng: LogicRng::from_state(snap.rng_state),
+            seed: snap.seed,
+            treasuries: snap
+                .treasuries
+                .iter()
+                .map(|&c| PlayerTreasury::new(c))
+                .collect(),
+            command_queue: snap.pending_commands.iter().cloned().collect(),
+            applied_commands: snap.applied_commands,
+            rejected_commands: snap.rejected_commands,
+        })
+    }
+
+    /// Canonical state hash over every mutable field of `World`.
+    /// Keep in sync with `docs/godot-port/SIM_INVARIANTS.tsv` (INC-P0-004).
+    pub fn hash_state(&self) -> u64 {
+        let mut w = CanonicalWriter::new();
+        w.write_u64(self.tick);
+        w.write_u64(self.seed);
+        for s in self.rng.state() {
+            w.write_u64(s);
+        }
+        w.write_u32(u32::try_from(self.treasuries.len()).unwrap_or(u32::MAX));
+        for t in &self.treasuries {
+            w.write_u32(t.credits());
+        }
+        w.write_u32(u32::try_from(self.command_queue.len()).unwrap_or(u32::MAX));
+        for cmd in &self.command_queue {
+            match cmd {
+                SimCommand::GrantCredits { player, amount } => {
+                    w.write_u8(1);
+                    w.write_u32(*player);
+                    w.write_u32(*amount);
+                }
+                SimCommand::SpendCredits { player, cost } => {
+                    w.write_u8(2);
+                    w.write_u32(*player);
+                    w.write_u32(*cost);
+                }
+            }
+        }
+        w.write_u64(self.applied_commands);
+        w.write_u64(self.rejected_commands);
+        xxhash64(0x4C43_2026_0001_0001, w.as_slice())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scripted_commands_for_tick(tick: u64) -> Vec<SimCommand> {
+        let mut out = Vec::new();
+        if tick % 7 == 0 {
+            out.push(SimCommand::GrantCredits {
+                player: (tick % 3) as u32,
+                amount: 50,
+            });
+        }
+        if tick % 13 == 0 {
+            out.push(SimCommand::SpendCredits {
+                player: (tick % 4) as u32,
+                cost: 80,
+            });
+        }
+        if tick % 97 == 0 {
+            // Intentionally out-of-range player slot to exercise rejection path deterministically.
+            out.push(SimCommand::SpendCredits {
+                player: 99,
+                cost: 1,
+            });
+        }
+        out
+    }
+
+    #[test]
+    fn treasury_never_goes_negative_and_saturates() {
+        let mut t = PlayerTreasury::new(100);
+        assert!(t.try_spend(100));
+        assert_eq!(t.credits(), 0);
+        assert!(!t.try_spend(1));
+        assert_eq!(t.credits(), 0);
+        t.deposit(u32::MAX);
+        t.deposit(10);
+        assert_eq!(t.credits(), u32::MAX);
+    }
+
+    #[test]
+    fn twin_worlds_match_across_2000_ticks_and_diverge_when_tampered() {
+        let mut a = World::new(42, 4, 1000);
+        let mut b = World::new(42, 4, 1000);
+        for t in 0..2_000_u64 {
+            for cmd in scripted_commands_for_tick(t) {
+                assert!(a.enqueue_command(cmd.clone()));
+                assert!(b.enqueue_command(cmd));
+            }
+            a.step_tick();
+            b.step_tick();
+            assert_eq!(a.hash_state(), b.hash_state(), "diverged at tick {t}");
+        }
+        assert!(a.applied_commands > 100);
+        assert!(a.rejected_commands > 10);
+        let expected_total: u64 = (0..2_000_u64)
+            .map(|t| scripted_commands_for_tick(t).len() as u64)
+            .sum();
+        assert_eq!(a.applied_commands + a.rejected_commands, expected_total);
+
+        // Enqueue without stepping must already affect hash (pending queue is hashed).
+        let before = b.hash_state();
+        assert!(b.enqueue_command(SimCommand::GrantCredits {
+            player: 0,
+            amount: 1,
+        }));
+        assert_ne!(before, b.hash_state());
+
+        // Identical command executed at different ticks diverges in tick/RNG state and hash.
+        let mut c = World::new(42, 4, 1000);
+        let mut d = World::new(42, 4, 1000);
+        assert!(c.enqueue_command(SimCommand::GrantCredits {
+            player: 0,
+            amount: 5,
+        }));
+        c.step_tick(); // credits applied at tick 0 -> 1005, now tick 1
+        assert_eq!(c.treasury_credits(0), Some(1005));
+        assert_eq!(d.treasury_credits(0), Some(1000));
+        assert_ne!(c.hash_state(), d.hash_state());
+        d.step_tick(); // idle tick advances tick & RNG without applying grant
+        assert!(d.enqueue_command(SimCommand::GrantCredits {
+            player: 0,
+            amount: 5,
+        }));
+        d.step_tick(); // grant applied at tick 1 -> same balance 1005, but now tick 2
+        assert_eq!(c.treasury_credits(0), d.treasury_credits(0));
+        assert_ne!(c.hash_state(), d.hash_state());
+    }
+
+    #[test]
+    fn snapshot_roundtrip_preserves_future_hashes_with_pending_commands()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut original = World::new(99, 4, 500);
+        original.step_ticks(250);
+        // Non-empty pending queue before snapshot to verify queue order + contents survive save/load.
+        assert!(original.enqueue_command(SimCommand::GrantCredits {
+            player: 1,
+            amount: 33,
+        }));
+        assert!(original.enqueue_command(SimCommand::SpendCredits {
+            player: 2,
+            cost: 40,
+        }));
+
+        let snap = original.to_snapshot();
+        let bytes = serde_json::to_vec(&snap)?;
+        let restored_snap: WorldSnapshot = serde_json::from_slice(&bytes)?;
+        let mut restored = World::from_snapshot(&restored_snap)?;
+        assert_eq!(original.hash_state(), restored.hash_state());
+
+        for t in 250..1_500_u64 {
+            for cmd in scripted_commands_for_tick(t) {
+                assert!(original.enqueue_command(cmd.clone()));
+                assert!(restored.enqueue_command(cmd));
+            }
+            original.step_tick();
+            restored.step_tick();
+            assert_eq!(
+                original.hash_state(),
+                restored.hash_state(),
+                "post-load divergence at tick {t}"
+            );
+        }
+
+        let mut bad_version = original.to_snapshot();
+        bad_version.format_version = 999;
+        assert!(World::from_snapshot(&bad_version).is_err());
+        let mut oversized = original.to_snapshot();
+        oversized.treasuries = vec![0_u32; 65];
+        assert!(World::from_snapshot(&oversized).is_err());
+        let mut zero_rng = original.to_snapshot();
+        zero_rng.rng_state = [0_u64; 4];
+        assert!(World::from_snapshot(&zero_rng).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn snapshot_pending_command_limit_is_enforced_and_roundtrips_at_cap() {
+        let world = World::new(7, 2, 100);
+        let base = world.to_snapshot();
+        let cmd = SimCommand::GrantCredits {
+            player: 0,
+            amount: 1,
+        };
+
+        let too_many = WorldSnapshot {
+            pending_commands: vec![cmd.clone(); MAX_PENDING_COMMANDS + 1],
+            ..base.clone()
+        };
+        assert!(World::from_snapshot(&too_many).is_err());
+
+        let at_cap = WorldSnapshot {
+            pending_commands: vec![cmd; MAX_PENDING_COMMANDS],
+            ..base
+        };
+        let restored = World::from_snapshot(&at_cap);
+        assert!(restored.is_ok());
+        if let Ok(w) = restored {
+            assert_eq!(w.pending_commands(), MAX_PENDING_COMMANDS);
+        }
+    }
+
+    #[test]
+    fn enqueue_command_rejects_when_queue_is_full() {
+        let mut world = World::new(7, 2, 100);
+        let cmd = SimCommand::GrantCredits {
+            player: 0,
+            amount: 1,
+        };
+        for _ in 0..MAX_PENDING_COMMANDS {
+            assert!(world.enqueue_command(cmd.clone()));
+        }
+        assert!(!world.enqueue_command(cmd));
+        assert_eq!(world.pending_commands(), MAX_PENDING_COMMANDS);
+    }
+}

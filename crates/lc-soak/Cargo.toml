@@ -1,0 +1,15 @@
+[package]
+name = "lc-soak"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "lc-soak"
+path = "src/main.rs"
+
+[dependencies]
+lc-math.workspace = true
+lc-sim.workspace = true

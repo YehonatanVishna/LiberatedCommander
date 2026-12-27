@@ -71,3 +71,18 @@ __pycache__/
 ## Runtime logs
 DebugLogFile.txt
 *.log
+
+## Rust / Cargo (Godot port)
+/target/
+/crates/*/target/
+
+## Godot port generated caches, compiled GDExtension libs, and exported bundles
+/godot/.godot/
+/godot/bin/*.dll
+/godot/bin/*.so
+/godot/bin/*.lib
+/godot/bin/*.pdb
+/godot/bin/*.exp
+/godot/export/
+/godot/assets/
+/godot/data/

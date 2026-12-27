@@ -1,0 +1,15 @@
+# Workspace Clippy defense-in-depth (PLAN.md §13.7, REVIEW_RULES.md).
+# Static review_guard.py also enforces scope/test-aware bans on floats, unwrap/expect, and std::fs.
+
+disallowed-methods = [
+    { path = "std::fs::read", reason = "Use Godot FileAccess/DirAccess in game code (PLAN.md §6.4)." },
+    { path = "std::fs::write", reason = "Use Godot FileAccess/DirAccess in game code (PLAN.md §6.4)." },
+    { path = "std::fs::read_to_string", reason = "Use Godot FileAccess/DirAccess in game code (PLAN.md §6.4)." },
+    { path = "std::fs::File::open", reason = "Use Godot FileAccess/DirAccess in game code (PLAN.md §6.4)." },
+    { path = "std::fs::File::create", reason = "Use Godot FileAccess/DirAccess in game code (PLAN.md §6.4)." },
+]
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "Nondeterministic iteration order breaks lockstep determinism (use BTreeMap or dense arrays)." },
+    { path = "std::collections::HashSet", reason = "Nondeterministic iteration order breaks lockstep determinism (use BTreeSet or dense arrays)." },
+]

@@ -1,0 +1,16 @@
+[package]
+name = "lc-gdext"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "lc_gdext"
+crate-type = ["cdylib"]
+
+[dependencies]
+godot.workspace = true
+lc-math.workspace = true
+lc-sim.workspace = true
