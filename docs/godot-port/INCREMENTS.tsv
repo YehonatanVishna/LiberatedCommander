@@ -1,1 +1,7 @@
 inc_id	phase	title	commit_sha	non_test_diff_lines	tests_added	cargo_tests_passed	cargo_tests_ignored	oracle_assertions_passed	review_rounds	findings_valid	findings_false_pos	open_findings	status
+INC-P0-A	0	lc-math Fixed/Angle/RNG/hash + lc-sim World harness + lc-soak	a42e35838cfe3e2bc91db4798d95fb864460af1f	761	22	31	0	71	2	9	0	0	landed
+INC-P0-B	0	lc-net lockstep codec + lc-data manifest + lc-gdext SimRoot bridge & Godot project	a42e35838cfe3e2bc91db4798d95fb864460af1f	373	9	31	0	71	2	8	0	0	landed
+INC-P0-C	0	review_guard static gate + verify_phase0 + review diff and dev build scripts	e29b5989212f2c57d201120dcb1bdc3d48df7913	1410	29	31	0	71	3	27	0	0	landed
+INC-P0-D	0	SAGE INI reader + hardened .map DataChunk reader	9ee50fe634e38d8fef3e717d3917b6043d251cc3	634	23	31	0	71	3	18	0	0	landed
+INC-P0-E	0	Spec freeze pipeline + 14-upgrade/11-power tables + command overlay & governance	fea005b9cdd2de7e4307e796f4ab769cc1d1cd8f	2520	26	31	0	71	1	15	0	0	landed
+INC-P0-F	0	Self-contained CI script + GitHub workflow + live Godot engine E2E	9690dd1bedddc065744d3e48a4206f3ca7f97f89	405	7	31	0	71	2	3	1	0	landed
