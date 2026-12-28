@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::combat::DamageableState;
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
+use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
 use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
@@ -47,7 +48,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 4;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 5;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -63,6 +64,7 @@ pub struct WorldSnapshot {
     pub rejected_commands: u64,
     pub entities: EntityArenaSnapshot,
     pub components: EntityColumnsSnapshot,
+    pub motions: MotionColumnsSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -92,6 +94,7 @@ pub struct World {
     rejected_commands: u64,
     entities: EntityArena,
     components: EntityColumns,
+    motions: MotionColumns,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -114,6 +117,7 @@ impl World {
             rejected_commands: 0,
             entities: EntityArena::new(),
             components: EntityColumns::new(),
+            motions: MotionColumns::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -164,6 +168,14 @@ impl World {
 
     pub fn entity_health(&self, id: EntityId) -> Option<&DamageableState> {
         self.components.health(&self.entities, id)
+    }
+
+    pub fn entity_motion(&self, id: EntityId) -> Option<&MotionState> {
+        self.motions.get(&self.entities, id)
+    }
+
+    pub fn motions(&self) -> &MotionColumns {
+        &self.motions
     }
 
     pub fn partition(&self) -> &PartitionGrid {
@@ -246,6 +258,7 @@ impl World {
             rejected_commands: self.rejected_commands,
             entities: self.entities.to_snapshot(),
             components: self.components.to_snapshot(),
+            motions: self.motions.to_snapshot(&self.entities),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -269,6 +282,8 @@ impl World {
             .map_err(|_| SnapshotError("invalid entity arena snapshot"))?;
         let components = EntityColumns::from_snapshot(&entities, &snap.components)
             .map_err(|_| SnapshotError("invalid entity columns snapshot"))?;
+        let motions = MotionColumns::from_snapshot(&entities, &snap.motions)
+            .map_err(|_| SnapshotError("invalid motion columns snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -307,6 +322,7 @@ impl World {
             rejected_commands: snap.rejected_commands,
             entities,
             components,
+            motions,
             partition,
             path_grid,
             pathfinder,
@@ -319,6 +335,7 @@ impl World {
         let mut w = CanonicalWriter::new();
         self.entities.write_canonical(&mut w);
         self.components.write_canonical(&mut w);
+        self.motions.write_canonical(&self.entities, &mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

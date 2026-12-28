@@ -8,6 +8,8 @@ mod clock;
 mod combat;
 mod components;
 mod entity;
+mod locomotor;
+mod motion;
 mod partition;
 mod path_grid;
 mod path_ops;
@@ -29,6 +31,14 @@ pub use components::{
 pub use entity::{
     ArenaError, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot, EntityId,
     EntitySlotSnapshot, MAX_ENTITY_SLOTS,
+};
+pub use locomotor::{
+    GroupMovementPriority, LOCOMOTOR_PROFILE_COUNT, LOCOMOTOR_PROFILES, LocomotorAppearance,
+    LocomotorKind, LocomotorProfile, LocomotorSurface, ZAxisBehavior,
+};
+pub use motion::{
+    MAX_MOTION_WAYPOINTS, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns,
+    MotionColumnsSnapshot, MotionError, MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
 };
 pub use partition::{
     MAX_PARTITION_CELL, MIN_PARTITION_CELL, PARTITION_CELL_SIZE, PARTITION_CELL_SIZE_RAW,

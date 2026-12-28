@@ -6,9 +6,10 @@ use lc_sim::{
     ArenaError, ArmorId, DamageableState, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION,
     ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot,
     EntityColumnsSnapshot, EntityId, EntitySlotComponentsSnapshot, EntitySlotSnapshot,
-    LOGIC_TICKS_PER_SECOND, MAX_ENTITY_SLOTS, PartitionGrid, SNAPSHOT_FORMAT_VERSION, SimCommand,
-    SimPhase, SnapshotError, TICK_DURATION, TICK_DURATION_RAW, TransformSnapshot, World,
-    WorldSnapshot, ms_to_ticks_ceil,
+    LOGIC_TICKS_PER_SECOND, MAX_ENTITY_SLOTS, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    MotionColumnsSnapshot, PartitionGrid, SNAPSHOT_FORMAT_VERSION, SimCommand, SimPhase,
+    SnapshotError, TICK_DURATION, TICK_DURATION_RAW, TransformSnapshot, World, WorldSnapshot,
+    ms_to_ticks_ceil,
 };
 
 fn alloc_ok(arena: &mut EntityArena) -> Result<EntityId, String> {
@@ -75,6 +76,10 @@ fn attach_default_components(snap: &mut WorldSnapshot) -> Result<(), String> {
         slots,
     };
     snap.partition = grid.to_snapshot();
+    snap.motions = MotionColumnsSnapshot {
+        format_version: MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
     Ok(())
 }
 
@@ -415,7 +420,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     assert_eq!(world.alive_entity_count(), 0);
     assert_eq!(world.live_entities().count(), 0);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 4);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 5);
     let base = world.to_snapshot();
     assert_eq!(base.format_version, SNAPSHOT_FORMAT_VERSION);
     assert_eq!(base.entities, EntityArena::new().to_snapshot());
