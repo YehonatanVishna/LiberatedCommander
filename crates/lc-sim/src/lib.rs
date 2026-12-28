@@ -10,6 +10,7 @@ mod components;
 mod entity;
 mod partition;
 mod path_grid;
+mod path_ops;
 mod pathfinder;
 mod world;
 
@@ -39,6 +40,10 @@ pub use path_grid::{
     PATH_GRID_SNAPSHOT_FORMAT_VERSION, PATHFIND_CELL_SIZE, PATHFIND_CELL_SIZE_RAW, PathCell,
     PathGrid, PathGridError, PathGridSnapshot, PathTerrain, ZONE_BLOCK_SIZE, path_cell_of,
     zone_block_of,
+};
+pub use path_ops::{
+    MAX_ADJUSTMENT_CELL_COUNT, MAX_FORMATION_UNITS, MAX_TIGHTEN_LOOKAHEAD, MAX_TIGHTEN_PATH_LEN,
+    PathOpsError, adjust_destination, formation_slots, line_of_sight, tighten_path,
 };
 pub use pathfinder::{
     ActivePathSearchSnapshot, MAX_EXPANSIONS_PER_TICK, MAX_PATH_QUEUE_LEN, MAX_PATH_RESULTS,
