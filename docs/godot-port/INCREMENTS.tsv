@@ -13,3 +13,4 @@ INC-P1-B	1	Cursors, batch textures, audio events, and fonts/licenses exporters	9
 INC-P1-C	1	15 gameplay, UI, AI, and localization .data tables exporter	f928d731775af53744842b74d70e526505a9c65c	2620	3	63	0	84305	3	44	0	0	landed
 INC-P1-D	1	Maps exporter and top-level export_godot orchestrator	96e34dfe032c44f847e2849ec083f418cf8ab75d	3557	12	63	0	84305	3	40	1	0	landed
 INC-P1-E	1	Rust lc-data schemas and Phase 1 Godot exit gate	87a293101c9e06ef85350cbfbd680b92421f5648	7366	24	78	0	84305	4	56	0	0	landed
+INC-P2-A	2	Deterministic lc-sim entity arena and tick clock foundation	b845391da1740e6fc5f279cde844e955703a12da	354	13	91	0	84305	1	0	0	0	landed
