@@ -196,6 +196,30 @@ impl EntityColumns {
         true
     }
 
+    pub fn set_transform(
+        &mut self,
+        arena: &EntityArena,
+        id: EntityId,
+        transform: EntityTransform,
+    ) -> Result<(), EntityColumnsError> {
+        if self.slots.len() != arena.slot_count() {
+            return Err(EntityColumnsError::Desynchronized);
+        }
+        if !arena.is_alive(id) {
+            return Err(EntityColumnsError::Desynchronized);
+        }
+        let slot_idx =
+            usize::try_from(id.slot()).map_err(|_| EntityColumnsError::Desynchronized)?;
+        let Some(slot) = self.slots.get_mut(slot_idx) else {
+            return Err(EntityColumnsError::Desynchronized);
+        };
+        let Some(slot) = slot.as_mut() else {
+            return Err(EntityColumnsError::Desynchronized);
+        };
+        slot.transform = transform;
+        Ok(())
+    }
+
     fn slot_for(&self, arena: &EntityArena, id: EntityId) -> Option<&EntitySlotComponents> {
         if !arena.is_alive(id) {
             return None;
@@ -817,6 +841,109 @@ mod tests {
         assert!(!direct_columns.despawn(&mut direct_arena, direct_id));
         assert!(direct_arena.is_alive(direct_id));
         assert_eq!(direct_arena.to_snapshot(), direct_before);
+        Ok(())
+    }
+
+    #[test]
+    fn entity_columns_set_transform_updates_transform_and_fails_closed() -> Result<(), String> {
+        let mut arena = EntityArena::new();
+        let mut columns = EntityColumns::new();
+        let t0 = EntityTransform::new(
+            FixedVec2::new(Fixed::from_raw(10), Fixed::from_raw(20)),
+            Fixed::from_raw(30),
+            Angle::from_raw(40),
+        );
+        let t1 = EntityTransform::new(
+            FixedVec2::new(Fixed::from_raw(11), Fixed::from_raw(21)),
+            Fixed::from_raw(31),
+            Angle::from_raw(41),
+        );
+        let t_new = EntityTransform::new(
+            FixedVec2::new(Fixed::from_raw(100), Fixed::from_raw(200)),
+            Fixed::from_raw(300),
+            Angle::from_raw(400),
+        );
+        let t1_new = EntityTransform::new(
+            FixedVec2::new(Fixed::from_raw(55), Fixed::from_raw(66)),
+            Fixed::from_raw(77),
+            Angle::from_raw(88),
+        );
+        let h0 = health_state(100, 100, ArmorId::ArmorDefault)?;
+        let h1 = health_state(50, 50, ArmorId::ArmorDefault)?;
+        let id0 = columns
+            .spawn(&mut arena, t0, 1, 11, h0.clone())
+            .map_err(|e| e.to_string())?;
+        let id1 = columns
+            .spawn(&mut arena, t1, 2, 22, h1.clone())
+            .map_err(|e| e.to_string())?;
+        assert_eq!(id0, EntityId::new(0, 1));
+        assert_eq!(id1, EntityId::new(1, 1));
+
+        columns
+            .set_transform(&arena, id0, t_new)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(columns.transform(&arena, id0), Some(&t_new));
+        assert_eq!(columns.owner(&arena, id0), Some(1));
+        assert_eq!(columns.template_index(&arena, id0), Some(11));
+        assert_eq!(columns.health(&arena, id0), Some(&h0));
+        assert_eq!(columns.transform(&arena, id1), Some(&t1));
+        assert_eq!(columns.owner(&arena, id1), Some(2));
+        assert_eq!(columns.template_index(&arena, id1), Some(22));
+        assert_eq!(columns.health(&arena, id1), Some(&h1));
+
+        columns
+            .set_transform(&arena, id1, t1_new)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(columns.transform(&arena, id1), Some(&t1_new));
+        assert_eq!(columns.owner(&arena, id1), Some(2));
+        assert_eq!(columns.template_index(&arena, id1), Some(22));
+        assert_eq!(columns.health(&arena, id1), Some(&h1));
+
+        let columns_before = columns.to_snapshot();
+        let arena_before = arena.to_snapshot();
+        assert_eq!(
+            columns.set_transform(&arena, EntityId::new(0, 2), t_new),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), columns_before);
+        assert_eq!(arena.to_snapshot(), arena_before);
+        assert_eq!(
+            columns.set_transform(&arena, EntityId::new(99, 1), t_new),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), columns_before);
+        assert_eq!(arena.to_snapshot(), arena_before);
+
+        assert!(columns.despawn(&mut arena, id1));
+        let columns_before = columns.to_snapshot();
+        let arena_before = arena.to_snapshot();
+        assert_eq!(
+            columns.set_transform(&arena, id1, t_new),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), columns_before);
+        assert_eq!(arena.to_snapshot(), arena_before);
+
+        let reused = arena.alloc().map_err(|e| e.to_string())?;
+        assert_eq!(reused, EntityId::new(1, 2));
+        assert_eq!(arena.slot_count(), 2);
+        let extra = arena.alloc().map_err(|e| e.to_string())?;
+        assert_eq!(extra, EntityId::new(2, 1));
+        assert_eq!(arena.slot_count(), 3);
+        assert_eq!(columns.slot_count(), 2);
+        let columns_before = columns.to_snapshot();
+        let arena_before = arena.to_snapshot();
+        assert_eq!(
+            columns.set_transform(&arena, id0, t_new),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), columns_before);
+        assert_eq!(arena.to_snapshot(), arena_before);
+
+        assert_eq!(columns.transform(&arena, id0), Some(&t_new));
+        assert_eq!(columns.owner(&arena, id0), Some(1));
+        assert_eq!(columns.template_index(&arena, id0), Some(11));
+        assert_eq!(columns.health(&arena, id0), Some(&h0));
         Ok(())
     }
 }

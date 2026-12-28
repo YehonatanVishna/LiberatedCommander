@@ -230,6 +230,11 @@ impl World {
             .pathfinder
             .process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);
 
+        // Phase 6 (Movement): integrate active motion state and update transforms/partition cells.
+        let _ = self
+            .motions
+            .advance_all(&self.entities, &mut self.components, &mut self.partition);
+
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
         self.tick = self.tick.wrapping_add(1);
