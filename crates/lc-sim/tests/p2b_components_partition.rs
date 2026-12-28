@@ -116,8 +116,8 @@ fn continuation_commands_for_tick(tick: u64) -> Vec<SimCommand> {
 fn p2b_world_snapshot_and_hash_cover_components_and_partition() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     let base_snapshot = world.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 3);
-    assert_eq!(base_snapshot.format_version, 3);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 4);
+    assert_eq!(base_snapshot.format_version, 4);
     assert_eq!(
         base_snapshot.components.format_version,
         ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -401,6 +401,14 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[1, 0, 0, 0]);
+    // Path grid: empty grid (width 0, height 0, zones_dirty false).
+    expected.extend_from_slice(&[0, 0, 0, 0]);
+    expected.extend_from_slice(&[0, 0, 0, 0]);
+    expected.extend_from_slice(&[0]);
+    // Pathfinder: empty queue, inactive, no results.
+    expected.extend_from_slice(&[0, 0, 0, 0]);
+    expected.extend_from_slice(&[0]);
+    expected.extend_from_slice(&[0, 0, 0, 0]);
     // World scalar fields.
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&42_u64.to_le_bytes());
@@ -413,7 +421,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 181);
+    assert_eq!(expected.len(), 199);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -423,6 +431,14 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    // Path grid: empty grid (width 0, height 0, zones_dirty false).
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    expected_empty.extend_from_slice(&[0]);
+    // Pathfinder: empty queue, inactive, no results.
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    expected_empty.extend_from_slice(&[0]);
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
     expected_empty.extend_from_slice(&42_u64.to_le_bytes());
@@ -435,7 +451,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected_empty.len(), 96);
+    assert_eq!(expected_empty.len(), 114);
     let empty = World::new(42, 2, 100);
     assert_ne!(world.hash_state(), empty.hash_state());
     assert_eq!(

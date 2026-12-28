@@ -9,6 +9,8 @@ mod combat;
 mod components;
 mod entity;
 mod partition;
+mod path_grid;
+mod pathfinder;
 mod world;
 
 pub use clock::{
@@ -31,6 +33,18 @@ pub use partition::{
     MAX_PARTITION_CELL, MIN_PARTITION_CELL, PARTITION_CELL_SIZE, PARTITION_CELL_SIZE_RAW,
     PARTITION_GRID_SNAPSHOT_FORMAT_VERSION, PartitionCell, PartitionCellSnapshot, PartitionError,
     PartitionGrid, PartitionGridSnapshot, partition_cell_of,
+};
+pub use path_grid::{
+    MAX_PATH_GRID_CELLS, MAX_PATH_GRID_DIMENSION, MAX_WORLD_PATH_CELL, MIN_WORLD_PATH_CELL,
+    PATH_GRID_SNAPSHOT_FORMAT_VERSION, PATHFIND_CELL_SIZE, PATHFIND_CELL_SIZE_RAW, PathCell,
+    PathGrid, PathGridError, PathGridSnapshot, PathTerrain, ZONE_BLOCK_SIZE, path_cell_of,
+    zone_block_of,
+};
+pub use pathfinder::{
+    ActivePathSearchSnapshot, MAX_EXPANSIONS_PER_TICK, MAX_PATH_QUEUE_LEN, MAX_PATH_RESULTS,
+    PATHFIND_COST_DIAGONAL, PATHFIND_COST_STRAIGHT, PATHFINDER_SNAPSHOT_FORMAT_VERSION,
+    PathOutcome, PathRequest, PathResult, PathSearchCellSnapshot, Pathfinder, PathfinderError,
+    PathfinderSnapshot,
 };
 pub use world::{
     MAX_PENDING_COMMANDS, PlayerTreasury, SNAPSHOT_FORMAT_VERSION, SimCommand, SnapshotError,

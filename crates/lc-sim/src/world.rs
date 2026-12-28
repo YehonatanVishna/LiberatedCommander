@@ -8,6 +8,8 @@ use crate::combat::DamageableState;
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
 use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
+use crate::path_grid::{PathGrid, PathGridSnapshot};
+use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,7 +47,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 3;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 4;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -62,6 +64,8 @@ pub struct WorldSnapshot {
     pub entities: EntityArenaSnapshot,
     pub components: EntityColumnsSnapshot,
     pub partition: PartitionGridSnapshot,
+    pub path_grid: PathGridSnapshot,
+    pub pathfinder: PathfinderSnapshot,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +93,8 @@ pub struct World {
     entities: EntityArena,
     components: EntityColumns,
     partition: PartitionGrid,
+    path_grid: PathGrid,
+    pathfinder: Pathfinder,
 }
 
 impl World {
@@ -109,6 +115,8 @@ impl World {
             entities: EntityArena::new(),
             components: EntityColumns::new(),
             partition: PartitionGrid::new(),
+            path_grid: PathGrid::empty(),
+            pathfinder: Pathfinder::new(),
         }
     }
 
@@ -162,6 +170,14 @@ impl World {
         &self.partition
     }
 
+    pub fn path_grid(&self) -> &PathGrid {
+        &self.path_grid
+    }
+
+    pub fn pathfinder(&self) -> &Pathfinder {
+        &self.pathfinder
+    }
+
     pub fn enqueue_command(&mut self, cmd: SimCommand) -> bool {
         if self.command_queue.len() >= MAX_PENDING_COMMANDS {
             return false;
@@ -197,6 +213,11 @@ impl World {
             }
         }
 
+        // Phase 5 (UnitAi): service budgeted pathfinding requests on the bound path grid.
+        let _ = self
+            .pathfinder
+            .process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);
+
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
         self.tick = self.tick.wrapping_add(1);
@@ -226,6 +247,8 @@ impl World {
             entities: self.entities.to_snapshot(),
             components: self.components.to_snapshot(),
             partition: self.partition.to_snapshot(),
+            path_grid: self.path_grid.to_snapshot(),
+            pathfinder: self.pathfinder.to_snapshot(),
         }
     }
 
@@ -248,6 +271,10 @@ impl World {
             .map_err(|_| SnapshotError("invalid entity columns snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
+        let path_grid = PathGrid::from_snapshot(&snap.path_grid)
+            .map_err(|_| SnapshotError("invalid path grid snapshot"))?;
+        let pathfinder = Pathfinder::from_snapshot(&path_grid, &snap.pathfinder)
+            .map_err(|_| SnapshotError("invalid pathfinder snapshot"))?;
         if partition.len() != entities.live_count() {
             return Err(SnapshotError("partition grid does not match entities"));
         }
@@ -281,6 +308,8 @@ impl World {
             entities,
             components,
             partition,
+            path_grid,
+            pathfinder,
         })
     }
 
@@ -291,6 +320,8 @@ impl World {
         self.entities.write_canonical(&mut w);
         self.components.write_canonical(&mut w);
         self.partition.write_canonical(&mut w);
+        self.path_grid.write_canonical(&mut w);
+        self.pathfinder.write_canonical(&mut w);
         w.write_u64(self.tick);
         w.write_u64(self.seed);
         for s in self.rng.state() {
