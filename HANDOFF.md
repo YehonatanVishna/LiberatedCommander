@@ -1,25 +1,25 @@
-# HANDOFF NOTE — LiberatedCommander Godot 4 + Rust Rewrite (Phase 1 Complete)
+# HANDOFF NOTE — LiberatedCommander Godot 4 + Rust Rewrite (Phase 2 In Progress)
 
 **Date:** 2026-12-28
-**Branch:** `feature/gddot-rewrite` (tracking `origin/feature/gddot-rewrite`, ahead 23 local through this `HANDOFF.md` commit, previous ledger `7dd2a5e3d`, last pushed `dc7e8eeb0`; do **not** push without explicit user request)
+**Branch:** `feature/gddot-rewrite` (tracking `origin/feature/gddot-rewrite`, ahead 27 local through this `HANDOFF.md` commit, previous ledger `c3d36bd22`, last pushed `dc7e8eeb0`; do **not** push without explicit user request)
 **Base:** `main` (`7258b42d9`, local ahead 1 of `origin/main` — do **not** modify or push `main` without explicit user approval per `PLAN.md` §13.9)
-**Current HEAD:** this `HANDOFF.md` commit (parent ledger commit `7dd2a5e3d`, code commit `87a293101`)
+**Current HEAD:** this `HANDOFF.md` commit (parent ledger commit `c3d36bd22`, code commit `b845391da`, spec commit `ceac58618`)
 **Working tree:** CLEAN (only `HANDOFF.md` updated)
 
 ---
 
 ## Quick Handoff for the Next Agent
 
-- **State:** Branch `feature/gddot-rewrite` is clean and **23 commits ahead** of `origin/feature/gddot-rewrite` (last pushed `dc7e8eeb0`). **Do not push** or modify `main` without explicit user approval.
-- **Just completed:** `INC-P1-E` (code `87a293101`, ledger `7dd2a5e3d`, spec card `docs/godot-port/spec/cards/INC-P1-E.md` and clarifications through `c42a11f27`). Phase 1 is complete.
-- **Verify baseline:** `$env:PATH = "C:\Users\Administrator\.cargo\bin;$env:PATH"; py -3 scripts/ci_phase0.py` must print `CI PHASE 0 PASSED (all self-contained checks green).` with 78/78 Rust tests, 0 ignored, 0 Python skips, and the PCK-only Phase 1 gate PASS (~29s).
-- **New Phase 1 artifacts:** `crates/lc-data/src/{ids,tables,media,maps,database,validate,sha256}.rs`; `crates/lc-data/tests/p1e_database_golden.rs` + 28-file fixture under `crates/lc-data/tests/fixtures/data/`; `crates/lc-gdext/src/data_catalog.rs`; `godot/shaders/team_color.gdshader`; `Tests/godot_e2e/phase1_exit_gate.gd`; `scripts/run_godot_phase1_gate.py`; `tools/asset_gen/godot_port/phase1_fixture.py`; `tools/asset_gen/tests/godot_port/test_phase1_gate_and_lc_data_fixture.py`.
-- **Next step:** Phase 2 planning — author and commit the `INC-P2-A` spec card (deterministic `lc-sim` `World`/entity arena/core clock + `SIM_INVARIANTS.tsv` rows) before implementing. Read `PLAN.md` §7/§11/§13/§14, `PORTING.md`, and `SIM_INVARIANTS.tsv`.
+- **State:** Branch `feature/gddot-rewrite` is clean and **27 commits ahead** of `origin/feature/gddot-rewrite` (last pushed `dc7e8eeb0`). **Do not push** or modify `main` without explicit user approval.
+- **Just completed:** `INC-P2-A` (spec `ceac58618`, code `b845391da`, ledger `c3d36bd22`, spec card `docs/godot-port/spec/cards/INC-P2-A.md`). Phase 1 is complete; Phase 2 has begun.
+- **Verify baseline:** `$env:PATH = "C:\Users\Administrator\.cargo\bin;$env:PATH"; py -3 scripts/ci_phase0.py` must print `CI PHASE 0 PASSED (all self-contained checks green).` with 91/91 Rust tests, 0 ignored, 0 Python skips, and the PCK-only Phase 1 gate PASS (~29s).
+- **New Phase 2 artifacts:** `crates/lc-sim/src/{entity,clock}.rs`; `crates/lc-sim/tests/p2a_entity_arena_clock.rs`; `World` entity-arena integration (`SNAPSHOT_FORMAT_VERSION = 2`, `WorldSnapshot.entities`, read-only `entity_is_alive`/`alive_entity_count`/`live_entities`); `SimPhase` 12-phase schedule, `TICK_DURATION`, `ms_to_ticks_ceil`; `SIM_INVARIANTS.tsv` rows `SI-P2A-01..04`.
+- **Next step:** author and commit the `INC-P2-B` spec card (entity transform/owner/template component columns + 40u `PartitionGrid` deterministic insert/remove/move/query ordered by `EntityId`, with `SIM_INVARIANTS.tsv` rows), then implement via the §13 loop. Read `PLAN.md` §7.1/§7.3/§11/§13/§14, `PORTING.md`, `SIM_INVARIANTS.tsv`, and `crates/lc-data` schemas (`.data` tables) before drafting.
 - **Do not edit:** `LICENSE.md`, locked oracle files (`LOCKED_ORACLES.json`), or `main`. Follow `HANDOFF.md` §3 gotchas (Windows quoting/commit-staging rules, streaming raw-JSON validation, i128 decimals, PCK gate invariants).
 
 ---
 
-## 1. Completed Work (14 Landed Increments in `docs/godot-port/INCREMENTS.tsv`)
+## 1. Completed Work (15 Landed Increments in `docs/godot-port/INCREMENTS.tsv`)
 
 ### Phase 0 — Toolchain, Spec Freeze & Workspace Skeleton (`INC-P0-A`..`INC-P0-F`, COMPLETE)
 - Toolchain pinned: Rust `1.101.0` MSVC, Godot `4.7.2-stable`, `godot-rust`/`gdext` `=0.5.6` (`api-4-7`), Python `3.12.10` + Pillow `13.0.0`.
@@ -86,14 +86,25 @@
   - Metrics: `non_test_diff_lines=7366`, `tests_added=24` (15 Rust + 9 Python), `cargo_tests_passed=78`, `cargo_tests_ignored=0`, `oracle_assertions_passed=84305`, `review_rounds=4` (`27` R1 + `12` R2 + `7` R3 + `10` final valid findings), `findings_false_pos=0`, `open_findings=0`, `status=landed`.
   - Full `py -3 scripts/ci_phase0.py` green: `78/78` Rust tests, 0 skipped Python tests, `review_guard` OK, Godot 4.7.2 import/main/E2E OK, PCK-only Phase 1 exit gate PASS (~29 s).
 
+### Phase 2 — Core Sim, Movement, Pathing, Combat & Debug Playable View (IN PROGRESS)
+- **`INC-P2-A`** (spec `ceac58618`, code `b845391da`, ledger `c3d36bd22`, local):
+  - `crates/lc-sim/src/entity.rs` (391 lines incl. unit tests): `EntityId` `(slot, generation)` ordered by `(slot, generation)`; `EntityArena` dense generational slots with deterministic LIFO free list, fresh generation 1, increment-on-free, retirement at `u32::MAX` (no wrap/reuse), inclusive `MAX_ENTITY_SLOTS = 65_536` cap, fail-closed `alloc`/`from_snapshot` validation (dup/out-of-range/alive/gen-1 free entries, dead non-retired missing from free list, version mismatch), `write_canonical` (`u32 slot count`, per slot `u32 gen LE + u8 alive`, `u32 free len`, `u32` indices bottom→top), `EntityArenaSnapshot`/`EntitySlotSnapshot` (versioned DTO without `deny_unknown_fields` per Rule 16), `ArenaError`.
+  - `crates/lc-sim/src/clock.rs`: `LOGIC_TICKS_PER_SECOND = 30`, `TICK_DURATION_RAW = 2_185`, `TICK_DURATION: Fixed`, 12-variant `SimPhase` (`CommandDrain=1`..`VictoryBookkeeping=12`, `ALL`, `number()`, `as_str()`), exact `ms_to_ticks_ceil` using `u128` + `div_ceil`.
+  - `crates/lc-sim/src/world.rs`: owns `entities: EntityArena`; `SNAPSHOT_FORMAT_VERSION = 2`; `WorldSnapshot.entities`; `World::hash_state` writes arena canonical bytes first then existing tick/seed/rng/treasuries/commands/counters; read-only `entity_is_alive`/`alive_entity_count`/`live_entities` (no public spawn mutator yet); `from_snapshot` validates arena and maps error to `SnapshotError`.
+  - `crates/lc-sim/tests/p2a_entity_arena_clock.rs` (7 integration tests) + 6 unit tests (4 entity, 2 clock): LIFO reuse/stale handles, `u32::MAX` retirement counter-test, 64-step twin alloc/free continuation, corrupt snapshot matrix + exact-cap positive roundtrips (`MAX_ENTITY_SLOTS`, all-retired, unknown-field versioned JSON), World hash/snapshot free-list-order sensitivity, 300-tick continuation parity + `u64::MAX` tick wrap, phase/ms table tests.
+  - `SIM_INVARIANTS.tsv` rows `SI-P2A-01..04` (`EntityArena slots[i].generation`, `slots[i].alive`, `free_list`, `World entities`).
+  - Metrics: `non_test_diff_lines=354`, `tests_added=13`, `cargo_tests_passed=91`, `cargo_tests_ignored=0`, `oracle_assertions_passed=84305`, `review_rounds=1`, `findings_valid=0`, `findings_false_pos=0`, `open_findings=0`, `status=landed`.
+  - Spec review fixed 5 card issues before implementation (versioned snapshot serde, clippy-safe `unwrap_or`, typed test assertions, inclusive-cap positive snapshot roundtrip, fail-closed `alloc` free-list generation `>= 2` with regression test). Round-1 blind reviewers A+B both returned clean `[]`. Full `py -3 scripts/ci_phase0.py` green: `91/91` Rust tests, 0 skipped Python, `review_guard` OK, Godot E2E + PCK Phase 1 exit gate PASS.
+
 ---
 
 ## 2. Remaining Roadmap (Next Increments in Order)
 
-**Phase 1 is complete** (`INC-P1-A`..`INC-P1-E`; only `INC-P1-A` pushed to `origin`; local commits ahead 23).
+**Phase 1 is complete** (`INC-P1-A`..`INC-P1-E`; only `INC-P1-A` pushed to `origin`; local commits ahead 27). **Phase 2 is in progress** (`INC-P2-A` landed).
 
 1. **Phase 2 — Core Sim, Movement, Pathing, Combat & Debug Playable View** (`PLAN.md` §7, §11 Phase 2):
-   - Next step: author/commit Phase 2 increment spec cards (suggested order: `INC-P2-A` `lc-sim` `World`/entity arena/deterministic command drain + `SIM_INVARIANTS.tsv` rows; then 40u partition grid, 10u A* + zones + expansion budget, formation spread, 7 locomotors + motion integrator, physics knockback, weapons/combat, projectiles, death/OCL debris, shroud, camera rig/ViewSync debug view).
+   - Done: `INC-P2-A` entity arena + tick clock foundation.
+   - Next step: author/commit `INC-P2-B` spec card (entity component columns — transform/owner/template/health integration — plus 40u `PartitionGrid` with deterministic insert/remove/move/query, sorted `EntityId` results, and `SIM_INVARIANTS.tsv` rows) before implementing; then 10u A* + zones + expansion budget, formation spread, 7 locomotors + motion integrator, physics knockback, weapons/combat, projectiles, death/OCL debris, shroud, camera rig/ViewSync debug view.
 2. **Phase 3+:** economy, base building, powers/sciences/upgrades, skirmish AI, native UI, LAN/IP lockstep MP, native packaging (`PLAN.md` §11).
 
 ---
@@ -103,6 +114,7 @@
 ### Review workflow (`PLAN.md` §13)
 - Serial per increment: spec card commit → implement → machine gates → 2 fresh read-only blind reviewers (Reviewer A spec/parity + Reviewer B blind correctness, **no** spec card/oracle generator for B) → triage → fix → re-review (max 3 rounds; after round 3 orchestrator resolves residual findings directly and runs one final fresh verification round) → commit with review attribution → append `INCREMENTS.tsv` row.
 - `INC-P1-E` used 3 issue rounds + 1 final verification round; findings were fixed with regression tests before the final clean-only verification pass.
+- `INC-P2-A` landed in 1 review round with both blind reviewers clean; its spec review caught 5 card defects worth reusing as checks: versioned snapshot DTOs must NOT carry `deny_unknown_fields` (Rule 16); clippy `-D warnings` flags `match try_from { Ok(v)=>v, Err(_)=>MAX }` (`manual_unwrap_or`) and `(x + 999)/1000` in tests (`manual_div_ceil`) — use `unwrap_or(MAX)` / verified literal constants; typed assertions must not compare `u8` to `usize`; inclusive caps need exact-cap positive snapshot roundtrip tests; corrupt free-list validation in `alloc` must check `generation >= 2` and fail without mutating.
 - When briefing blind Reviewer B on positional oracle parsers, include the oracle line header comment to prevent false positives on numeric columns.
 - Require non-tautological counter-tests for guard predicates, exact `xxhash64(literal_seed, &bytes)` assertions on state hashes, and independent math formulas rather than calling private production helpers in tests.
 
@@ -144,9 +156,9 @@
 $env:PATH = "C:\Users\Administrator\.cargo\bin;$env:PATH"
 py -3 scripts/ci_phase0.py
 ```
-Expected: `CI PHASE 0 PASSED (all self-contained checks green).` (78/78 Rust tests, 0 ignored; `godot_port` Python tests 0 skips; `review_guard.py` OK; live Godot 4.7.2 E2E pass; PCK-only Phase 1 exit gate PASS).
+Expected: `CI PHASE 0 PASSED (all self-contained checks green).` (91/91 Rust tests, 0 ignored; `godot_port` Python tests 0 skips; `review_guard.py` OK; live Godot 4.7.2 E2E pass; PCK-only Phase 1 exit gate PASS).
 
-### Start Phase 2
-1. Read `docs/godot-port/PLAN.md` §7/§11/§13/§14, `docs/godot-port/PORTING.md`, `docs/godot-port/SIM_INVARIANTS.tsv`, and `crates/lc-data` APIs.
-2. Author and commit the next spec card (suggested `INC-P2-A`: deterministic `lc-sim` `World` entity arena/command drain/core clock + partition grid skeleton + `SIM_INVARIANTS.tsv` rows) before implementation; follow the same implement → machine gate → 2 fresh blind reviewers → triage/fix → final verification → commit/ledger/HANDOFF workflow.
+### Continue Phase 2
+1. Read `docs/godot-port/PLAN.md` §7.1/§7.3/§11/§13/§14, `docs/godot-port/PORTING.md`, `docs/godot-port/SIM_INVARIANTS.tsv`, `crates/lc-sim/src/{world,entity,clock}.rs`, and `crates/lc-data` schemas/APIs.
+2. Author and commit the `INC-P2-B` spec card (entity component columns + 40u `PartitionGrid` deterministic queries ordered by `EntityId`, `SIM_INVARIANTS.tsv` rows) before implementation; follow the same spec-review → implement → machine gate → 2 fresh blind reviewers → triage/fix → final verification → commit → ledger row → HANDOFF workflow.
 3. Do **not** push to `origin` or touch `main` without explicit user request.
