@@ -6,7 +6,9 @@
 
 mod clock;
 mod combat;
+mod components;
 mod entity;
+mod partition;
 mod world;
 
 pub use clock::{
@@ -17,9 +19,18 @@ pub use combat::{
     COMBAT_STATE_HASH_SEED, CombatError, DamageInput, DamageOutcome, DamageRules, DamageType,
     DamageableSnapshot, DamageableState, UnitKindClass, calc_damage_state, resolve_damage,
 };
+pub use components::{
+    ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityColumns, EntityColumnsError,
+    EntityColumnsSnapshot, EntitySlotComponentsSnapshot, EntityTransform, TransformSnapshot,
+};
 pub use entity::{
     ArenaError, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot, EntityId,
     EntitySlotSnapshot, MAX_ENTITY_SLOTS,
+};
+pub use partition::{
+    MAX_PARTITION_CELL, MIN_PARTITION_CELL, PARTITION_CELL_SIZE, PARTITION_CELL_SIZE_RAW,
+    PARTITION_GRID_SNAPSHOT_FORMAT_VERSION, PartitionCell, PartitionCellSnapshot, PartitionError,
+    PartitionGrid, PartitionGridSnapshot, partition_cell_of,
 };
 pub use world::{
     MAX_PENDING_COMMANDS, PlayerTreasury, SNAPSHOT_FORMAT_VERSION, SimCommand, SnapshotError,

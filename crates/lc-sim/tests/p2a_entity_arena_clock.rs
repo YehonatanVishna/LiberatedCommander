@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Integration tests for `INC-P2-A` (entity arena, tick clock, world entity integration).
 
-use lc_math::{CanonicalWriter, Fixed};
+use lc_math::{CanonicalWriter, Fixed, FixedVec2};
 use lc_sim::{
-    ArenaError, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot, EntityId,
-    EntitySlotSnapshot, LOGIC_TICKS_PER_SECOND, MAX_ENTITY_SLOTS, SNAPSHOT_FORMAT_VERSION,
-    SimCommand, SimPhase, SnapshotError, TICK_DURATION, TICK_DURATION_RAW, World, WorldSnapshot,
-    ms_to_ticks_ceil,
+    ArenaError, ArmorId, DamageableState, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION,
+    ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot,
+    EntityColumnsSnapshot, EntityId, EntitySlotComponentsSnapshot, EntitySlotSnapshot,
+    LOGIC_TICKS_PER_SECOND, MAX_ENTITY_SLOTS, PartitionGrid, SNAPSHOT_FORMAT_VERSION, SimCommand,
+    SimPhase, SnapshotError, TICK_DURATION, TICK_DURATION_RAW, TransformSnapshot, World,
+    WorldSnapshot, ms_to_ticks_ceil,
 };
 
 fn alloc_ok(arena: &mut EntityArena) -> Result<EntityId, String> {
@@ -36,6 +38,44 @@ fn assert_invalid(original: &EntityArenaSnapshot, mutated: &EntityArenaSnapshot,
         Err(ArenaError::InvalidSnapshot),
         "expected InvalidSnapshot for {label}"
     );
+}
+
+fn attach_default_components(snap: &mut WorldSnapshot) -> Result<(), String> {
+    // Validate arena snapshot first.
+    let arena = EntityArena::from_snapshot(&snap.entities).map_err(|e| e.to_string())?;
+    let health = DamageableState::new(
+        Fixed::from_int(100),
+        Fixed::from_int(100),
+        ArmorId::ArmorDefault,
+    )
+    .map_err(|e| e.to_string())?;
+    let mut slots: Vec<Option<EntitySlotComponentsSnapshot>> = vec![None; arena.slot_count()];
+    let mut grid = PartitionGrid::new();
+    for id in arena.iter_alive() {
+        let idx = usize::try_from(id.slot()).map_err(|_| "slot index".to_string())?;
+        let Some(slot) = slots.get_mut(idx) else {
+            return Err("slot out of range".to_string());
+        };
+        *slot = Some(EntitySlotComponentsSnapshot {
+            transform: TransformSnapshot {
+                position_x: 0,
+                position_y: 0,
+                altitude: 0,
+                yaw: 0,
+            },
+            owner: 0,
+            template_index: 0,
+            health: health.to_snapshot(),
+        });
+        grid.insert(id, FixedVec2::ZERO)
+            .map_err(|e| e.to_string())?;
+    }
+    snap.components = EntityColumnsSnapshot {
+        format_version: ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots,
+    };
+    snap.partition = grid.to_snapshot();
+    Ok(())
 }
 
 #[test]
@@ -375,7 +415,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     assert_eq!(world.alive_entity_count(), 0);
     assert_eq!(world.live_entities().count(), 0);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 2);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 3);
     let base = world.to_snapshot();
     assert_eq!(base.format_version, SNAPSHOT_FORMAT_VERSION);
     assert_eq!(base.entities, EntityArena::new().to_snapshot());
@@ -403,6 +443,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
 
     let mut populated_snap = base.clone();
     populated_snap.entities = arena.to_snapshot();
+    attach_default_components(&mut populated_snap)?;
     let empty_hash = world.hash_state();
     let populated = World::from_snapshot(&populated_snap)
         .map_err(|e| format!("populated snapshot rejected: {e}"))?;
@@ -433,6 +474,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     slot.alive = true;
     toggle_alive.entities.free_list = vec![0, 1];
     assert_ne!(toggle_alive, populated_snap);
+    attach_default_components(&mut toggle_alive)?;
     let world_toggle = World::from_snapshot(&toggle_alive)
         .map_err(|e| format!("toggle alive snapshot rejected: {e}"))?;
     assert_ne!(world_toggle.hash_state(), populated_hash);
@@ -443,6 +485,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     };
     slot.generation = 2;
     assert_ne!(different_generation, populated_snap);
+    attach_default_components(&mut different_generation)?;
     let world_gen = World::from_snapshot(&different_generation)
         .map_err(|e| format!("generation snapshot rejected: {e}"))?;
     assert_ne!(world_gen.hash_state(), populated_hash);
@@ -450,6 +493,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     let mut extra_slot = populated_snap.clone();
     extra_slot.entities.slots.push(slot_snapshot(1, true));
     assert_ne!(extra_slot, populated_snap);
+    attach_default_components(&mut extra_slot)?;
     let world_extra = World::from_snapshot(&extra_slot)
         .map_err(|e| format!("extra slot snapshot rejected: {e}"))?;
     assert_ne!(world_extra.hash_state(), populated_hash);
@@ -460,6 +504,8 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     let mut order_b = order_a.clone();
     order_b.entities.free_list = vec![1, 0];
     assert_ne!(order_a, order_b);
+    attach_default_components(&mut order_a)?;
+    attach_default_components(&mut order_b)?;
     let world_order_a =
         World::from_snapshot(&order_a).map_err(|e| format!("free-list order A rejected: {e}"))?;
     let world_order_b =
@@ -520,6 +566,7 @@ fn p2a_world_snapshot_continuation_matches_uninterrupted_ticks() -> Result<(), S
     assert_eq!(arena.live_count(), 2);
     assert_eq!(arena.slot_count(), 4);
     base.entities = arena.to_snapshot();
+    attach_default_components(&mut base)?;
 
     let json = serde_json::to_string(&base).map_err(|e| format!("serialize: {e}"))?;
     let parsed: WorldSnapshot =

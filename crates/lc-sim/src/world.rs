@@ -4,7 +4,10 @@ use std::collections::VecDeque;
 use lc_math::{CanonicalWriter, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
+use crate::combat::DamageableState;
+use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
+use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +45,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 2;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 3;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -57,6 +60,8 @@ pub struct WorldSnapshot {
     pub applied_commands: u64,
     pub rejected_commands: u64,
     pub entities: EntityArenaSnapshot,
+    pub components: EntityColumnsSnapshot,
+    pub partition: PartitionGridSnapshot,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +87,8 @@ pub struct World {
     applied_commands: u64,
     rejected_commands: u64,
     entities: EntityArena,
+    components: EntityColumns,
+    partition: PartitionGrid,
 }
 
 impl World {
@@ -100,6 +107,8 @@ impl World {
             applied_commands: 0,
             rejected_commands: 0,
             entities: EntityArena::new(),
+            components: EntityColumns::new(),
+            partition: PartitionGrid::new(),
         }
     }
 
@@ -131,6 +140,26 @@ impl World {
 
     pub fn live_entities(&self) -> impl Iterator<Item = EntityId> + '_ {
         self.entities.iter_alive()
+    }
+
+    pub fn entity_transform(&self, id: EntityId) -> Option<&EntityTransform> {
+        self.components.transform(&self.entities, id)
+    }
+
+    pub fn entity_owner(&self, id: EntityId) -> Option<u32> {
+        self.components.owner(&self.entities, id)
+    }
+
+    pub fn entity_template_index(&self, id: EntityId) -> Option<u16> {
+        self.components.template_index(&self.entities, id)
+    }
+
+    pub fn entity_health(&self, id: EntityId) -> Option<&DamageableState> {
+        self.components.health(&self.entities, id)
+    }
+
+    pub fn partition(&self) -> &PartitionGrid {
+        &self.partition
     }
 
     pub fn enqueue_command(&mut self, cmd: SimCommand) -> bool {
@@ -195,6 +224,8 @@ impl World {
             applied_commands: self.applied_commands,
             rejected_commands: self.rejected_commands,
             entities: self.entities.to_snapshot(),
+            components: self.components.to_snapshot(),
+            partition: self.partition.to_snapshot(),
         }
     }
 
@@ -213,6 +244,28 @@ impl World {
         }
         let entities = EntityArena::from_snapshot(&snap.entities)
             .map_err(|_| SnapshotError("invalid entity arena snapshot"))?;
+        let components = EntityColumns::from_snapshot(&entities, &snap.components)
+            .map_err(|_| SnapshotError("invalid entity columns snapshot"))?;
+        let partition = PartitionGrid::from_snapshot(&snap.partition)
+            .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
+        if partition.len() != entities.live_count() {
+            return Err(SnapshotError("partition grid does not match entities"));
+        }
+        let player_count = u32::try_from(snap.treasuries.len()).unwrap_or(u32::MAX);
+        for id in entities.iter_alive() {
+            let Some(transform) = components.transform(&entities, id) else {
+                return Err(SnapshotError("invalid entity columns snapshot"));
+            };
+            if partition.cell_of(id) != Some(partition_cell_of(transform.position())) {
+                return Err(SnapshotError("partition grid does not match entities"));
+            }
+            let Some(owner) = components.owner(&entities, id) else {
+                return Err(SnapshotError("invalid entity columns snapshot"));
+            };
+            if owner >= player_count {
+                return Err(SnapshotError("entity owner out of range"));
+            }
+        }
         Ok(Self {
             tick: snap.tick,
             rng: LogicRng::from_state(snap.rng_state),
@@ -226,6 +279,8 @@ impl World {
             applied_commands: snap.applied_commands,
             rejected_commands: snap.rejected_commands,
             entities,
+            components,
+            partition,
         })
     }
 
@@ -234,6 +289,8 @@ impl World {
     pub fn hash_state(&self) -> u64 {
         let mut w = CanonicalWriter::new();
         self.entities.write_canonical(&mut w);
+        self.components.write_canonical(&mut w);
+        self.partition.write_canonical(&mut w);
         w.write_u64(self.tick);
         w.write_u64(self.seed);
         for s in self.rng.state() {
