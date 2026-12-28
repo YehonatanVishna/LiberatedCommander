@@ -16,3 +16,4 @@ INC-P1-E	1	Rust lc-data schemas and Phase 1 Godot exit gate	87a293101c9e06ef8535
 INC-P2-A	2	Deterministic lc-sim entity arena and tick clock foundation	b845391da1740e6fc5f279cde844e955703a12da	354	13	91	0	84305	1	0	0	0	landed
 INC-P2-B	2	Entity component columns, 40-unit PartitionGrid, and World state coverage	ffac3ce2d9cfb87d3927638ca6ce911a9de5e058	709	14	105	0	84305	1	0	1	0	landed
 INC-P2-C	2	10-unit path grid, deterministic zones, and budgeted A* pathfinder	f9677d58fbb48f5eb037e74cdb62d1f29f301a7d	2008	16	121	0	84305	7	14	0	0	landed
+INC-P2-D	2	Deterministic formation spread, destination adjustment, and path tightening helpers	cbd2e09707bfa5d70eea8f6c370304142a08534b	242	7	128	0	84305	1	0	0	0	landed
