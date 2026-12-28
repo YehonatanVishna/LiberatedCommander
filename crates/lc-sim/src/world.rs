@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use lc_math::{CanonicalWriter, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
-pub const LOGIC_TICKS_PER_SECOND: u32 = 30;
+use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 1;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 2;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -56,6 +56,7 @@ pub struct WorldSnapshot {
     pub pending_commands: Vec<SimCommand>,
     pub applied_commands: u64,
     pub rejected_commands: u64,
+    pub entities: EntityArenaSnapshot,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,6 +81,7 @@ pub struct World {
     command_queue: VecDeque<SimCommand>,
     applied_commands: u64,
     rejected_commands: u64,
+    entities: EntityArena,
 }
 
 impl World {
@@ -97,6 +99,7 @@ impl World {
             command_queue: VecDeque::new(),
             applied_commands: 0,
             rejected_commands: 0,
+            entities: EntityArena::new(),
         }
     }
 
@@ -116,6 +119,18 @@ impl World {
 
     pub fn pending_commands(&self) -> usize {
         self.command_queue.len()
+    }
+
+    pub fn entity_is_alive(&self, id: EntityId) -> bool {
+        self.entities.is_alive(id)
+    }
+
+    pub fn alive_entity_count(&self) -> usize {
+        self.entities.live_count()
+    }
+
+    pub fn live_entities(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.entities.iter_alive()
     }
 
     pub fn enqueue_command(&mut self, cmd: SimCommand) -> bool {
@@ -179,6 +194,7 @@ impl World {
             pending_commands: self.command_queue.iter().cloned().collect(),
             applied_commands: self.applied_commands,
             rejected_commands: self.rejected_commands,
+            entities: self.entities.to_snapshot(),
         }
     }
 
@@ -195,6 +211,8 @@ impl World {
         if snap.treasuries.len() > 64 || snap.pending_commands.len() > MAX_PENDING_COMMANDS {
             return Err(SnapshotError("snapshot table exceeds maximum size"));
         }
+        let entities = EntityArena::from_snapshot(&snap.entities)
+            .map_err(|_| SnapshotError("invalid entity arena snapshot"))?;
         Ok(Self {
             tick: snap.tick,
             rng: LogicRng::from_state(snap.rng_state),
@@ -207,6 +225,7 @@ impl World {
             command_queue: snap.pending_commands.iter().cloned().collect(),
             applied_commands: snap.applied_commands,
             rejected_commands: snap.rejected_commands,
+            entities,
         })
     }
 
@@ -214,6 +233,7 @@ impl World {
     /// Keep in sync with `docs/godot-port/SIM_INVARIANTS.tsv` (INC-P0-004).
     pub fn hash_state(&self) -> u64 {
         let mut w = CanonicalWriter::new();
+        self.entities.write_canonical(&mut w);
         w.write_u64(self.tick);
         w.write_u64(self.seed);
         for s in self.rng.state() {
