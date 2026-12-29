@@ -192,7 +192,7 @@ Methods:
   `pub struct TurretColumnsSnapshot { pub format_version: u32, pub slots: Vec<Option<TurretSlotSnapshot>> }`
 - Nested (all carry `#[serde(deny_unknown_fields)]`):
   - `pub struct TurretConfigSnapshot { pub turn_rate_raw: u16, pub pitch_rate_raw: u16, pub allows_pitch: bool, pub natural_yaw: u16, pub natural_pitch_raw: i16, pub min_pitch_raw: i16, pub max_pitch_raw: i16, pub recenter_delay_ticks: u32, pub align_tolerance_raw: u16 }`
-  - `#[serde(tag = "kind", deny_unknown_fields)] pub enum TurretTargetSnapshot { Entity { slot: u32, generation: u32 }, Position { x: i32, y: i32, z: i32 } }`
+  - `#[serde(deny_unknown_fields)] pub enum TurretTargetSnapshot { Entity { slot: u32, generation: u32 }, Position { x: i32, y: i32, z: i32 } }`
   - `pub struct TurretSlotSnapshot { pub owner_generation: u32, pub config: TurretConfigSnapshot, pub yaw: u16, pub pitch_raw: i16, pub mode: u8, pub target: Option<TurretTargetSnapshot>, pub hold_ticks: u32, pub aligned: bool }`
 
 ---
