@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::collections::VecDeque;
 
-use lc_math::{CanonicalWriter, LogicRng, xxhash64};
+use lc_math::{CanonicalWriter, Fixed, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
 use crate::combat::DamageableState;
@@ -11,6 +11,7 @@ use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
 use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
+use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,7 +49,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 5;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 6;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -65,6 +66,7 @@ pub struct WorldSnapshot {
     pub entities: EntityArenaSnapshot,
     pub components: EntityColumnsSnapshot,
     pub motions: MotionColumnsSnapshot,
+    pub physics: PhysicsColumnsSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -95,6 +97,7 @@ pub struct World {
     entities: EntityArena,
     components: EntityColumns,
     motions: MotionColumns,
+    physics: PhysicsColumns,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -118,6 +121,7 @@ impl World {
             entities: EntityArena::new(),
             components: EntityColumns::new(),
             motions: MotionColumns::new(),
+            physics: PhysicsColumns::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -178,6 +182,14 @@ impl World {
         &self.motions
     }
 
+    pub fn entity_physics(&self, id: EntityId) -> Option<&PhysicsState> {
+        self.physics.get(&self.entities, id)
+    }
+
+    pub fn physics(&self) -> &PhysicsColumns {
+        &self.physics
+    }
+
     pub fn partition(&self) -> &PartitionGrid {
         &self.partition
     }
@@ -234,6 +246,12 @@ impl World {
         let _ = self
             .motions
             .advance_all(&self.entities, &mut self.components, &mut self.partition);
+        let _ = self.physics.advance_all(
+            Fixed::ZERO,
+            &self.entities,
+            &mut self.components,
+            &mut self.partition,
+        );
 
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
@@ -264,6 +282,7 @@ impl World {
             entities: self.entities.to_snapshot(),
             components: self.components.to_snapshot(),
             motions: self.motions.to_snapshot(&self.entities),
+            physics: self.physics.to_snapshot(&self.entities),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -289,6 +308,8 @@ impl World {
             .map_err(|_| SnapshotError("invalid entity columns snapshot"))?;
         let motions = MotionColumns::from_snapshot(&entities, &snap.motions)
             .map_err(|_| SnapshotError("invalid motion columns snapshot"))?;
+        let physics = PhysicsColumns::from_snapshot(&entities, &snap.physics)
+            .map_err(|_| SnapshotError("invalid physics columns snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -328,6 +349,7 @@ impl World {
             entities,
             components,
             motions,
+            physics,
             partition,
             path_grid,
             pathfinder,
@@ -341,6 +363,7 @@ impl World {
         self.entities.write_canonical(&mut w);
         self.components.write_canonical(&mut w);
         self.motions.write_canonical(&self.entities, &mut w);
+        self.physics.write_canonical(&self.entities, &mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

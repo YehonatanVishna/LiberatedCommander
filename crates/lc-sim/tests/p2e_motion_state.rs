@@ -6,7 +6,8 @@ use lc_sim::{
     ArmorId, DamageableState, ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns,
     EntityColumnsSnapshot, EntityId, EntityTransform, LocomotorKind,
     MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns, MotionColumnsSnapshot,
-    MotionSlotSnapshot, MotionState, MotionWaypointSnapshot, PartitionGrid,
+    MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
+    PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid, PhysicsColumnsSnapshot,
     SNAPSHOT_FORMAT_VERSION, World, WorldSnapshot,
 };
 
@@ -20,6 +21,10 @@ fn apply_motion_entity(
     snap.entities = arena.to_snapshot();
     snap.components = columns.to_snapshot();
     snap.motions = motions.to_snapshot(arena);
+    snap.physics = PhysicsColumnsSnapshot {
+        format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
     snap.partition = grid.to_snapshot();
 }
 
@@ -75,7 +80,7 @@ fn motion_slot_mut(snap: &mut MotionColumnsSnapshot) -> Result<&mut MotionSlotSn
 #[test]
 fn p2e_world_snapshot_and_hash_cover_motions() -> Result<(), String> {
     let empty_world = World::new(42, 2, 100);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 5);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 6);
     let empty_snap = empty_world.to_snapshot();
     assert_eq!(
         empty_snap.motions,
@@ -203,6 +208,8 @@ fn p2e_world_hash_matches_manual_canonical_bytes_with_motion() -> Result<(), Str
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 2, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
+    // Physics columns: 1 slot, absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -230,7 +237,7 @@ fn p2e_world_hash_matches_manual_canonical_bytes_with_motion() -> Result<(), Str
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 225);
+    assert_eq!(expected.len(), 230);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -375,6 +382,10 @@ fn p2e_world_snapshot_validation_rejects_motion_inconsistency() -> Result<(), St
             current_speed: 0,
             waypoints: Vec::new(),
         })],
+    };
+    stale_world.physics = PhysicsColumnsSnapshot {
+        format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
     };
     let restored_dead = World::from_snapshot(&stale_world).map_err(|e| e.to_string())?;
     assert_eq!(restored_dead.to_snapshot(), stale_world);

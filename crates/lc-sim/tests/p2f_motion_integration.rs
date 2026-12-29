@@ -5,9 +5,10 @@ use lc_math::{Angle, Fixed, FixedVec2, LogicRng};
 use lc_sim::{
     ArmorId, DamageableState, EntityArena, EntityColumns, EntityColumnsSnapshot, EntityId,
     EntityTransform, LocomotorKind, MotionColumns, MotionColumnsSnapshot, MotionSlotSnapshot,
-    MotionState, MotionWaypointSnapshot, PartitionCell, PartitionGrid, PathCell, PathGrid,
-    PathOutcome, PathRequest, PathTerrain, Pathfinder, SNAPSHOT_FORMAT_VERSION, SimCommand, World,
-    WorldSnapshot, partition_cell_of,
+    MotionState, MotionWaypointSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionCell,
+    PartitionGrid, PathCell, PathGrid, PathOutcome, PathRequest, PathTerrain, Pathfinder,
+    PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand, World, WorldSnapshot,
+    partition_cell_of,
 };
 
 fn health_full() -> Result<DamageableState, String> {
@@ -48,6 +49,10 @@ fn apply_world_parts(
     snap.entities = arena.to_snapshot();
     snap.components = columns.to_snapshot();
     snap.motions = motions.to_snapshot(arena);
+    snap.physics = PhysicsColumnsSnapshot {
+        format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
     snap.partition = grid.to_snapshot();
 }
 
@@ -128,7 +133,7 @@ fn p2f_world_step_tick_phase_six_integrates_active_motions() -> Result<(), Strin
     snap.path_grid = path_grid.to_snapshot();
     snap.pathfinder = pathfinder.to_snapshot();
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 5);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 6);
     assert_eq!(world.to_snapshot(), snap);
 
     world.step_tick();
@@ -418,6 +423,10 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
             waypoints: Vec::new(),
         })],
     };
+    snap.physics = PhysicsColumnsSnapshot {
+        format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
     assert_eq!(world.to_snapshot(), snap);
     let before = world.hash_state();
@@ -468,6 +477,10 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
             current_speed: 0,
             waypoints: vec![MotionWaypointSnapshot { x: 131_072, y: 0 }],
         })],
+    };
+    stale_snap.physics = PhysicsColumnsSnapshot {
+        format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
     };
     let mut stale_world = World::from_snapshot(&stale_snap).map_err(|e| e.to_string())?;
     assert_eq!(stale_world.to_snapshot(), stale_snap);
@@ -531,6 +544,10 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
             current_speed: 0,
             waypoints: vec![MotionWaypointSnapshot { x: 131_072, y: 0 }],
         })],
+    };
+    positive_snap.physics = PhysicsColumnsSnapshot {
+        format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
     };
     let mut positive_world = World::from_snapshot(&positive_snap).map_err(|e| e.to_string())?;
     positive_world.step_tick();
