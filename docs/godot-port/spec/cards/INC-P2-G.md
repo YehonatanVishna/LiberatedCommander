@@ -172,11 +172,12 @@ Exact algorithm:
 3. `let mut vel_xy = physics.velocity_xy; let mut vel_z = physics.velocity_z;`
 4. Apply friction and gravity:
    - If `was_airborne`:
-     - `vel_xy = vel_xy - vel_xy.scale(physics.aero_friction);`
-     - `vel_z = (vel_z - vel_z * physics.aero_friction) + PHYSICS_GRAVITY;`
+     - `let aero_keep = Fixed::ONE - physics.aero_friction;`
+     - `vel_xy = vel_xy.scale(aero_keep);`
+     - `vel_z = (vel_z * aero_keep) + PHYSICS_GRAVITY;`
    - Else (grounded, `altitude <= ground_z`):
      - If `physics.forward_friction == physics.lateral_friction`:
-       - `vel_xy = vel_xy - vel_xy.scale(physics.lateral_friction);` (zero trig drift).
+       - `vel_xy = vel_xy.scale(Fixed::ONE - physics.lateral_friction);` (zero trig drift, consistent retain-factor rounding with anisotropic branch).
      - Else (anisotropic ground friction via exact `i128` basis projection normalized by `dir_sq = cx*cx + sy*sy`, avoiding intermediate `Fixed` dot-product saturation and diagonal LUT non-unit-length amplification/sign reversal):
        - `let cx = i128::from(cos(yaw).to_raw()); let sy = i128::from(sin(yaw).to_raw());`
        - `let dir_sq = cx * cx + sy * sy;` (always `> 0` for all `u16` angles; fallback to `vel_xy` if `0`).
