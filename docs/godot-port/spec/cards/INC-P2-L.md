@@ -137,15 +137,15 @@ Add three methods on `Pathfinder`:
            - If `is_within_radius_2d(self_pos, final_world_pos, BRAIN_ARRIVAL_RADIUS)`: if `clear_nav_if_any(...)?` increments `report.paths_cleared`; `stop_if_unengaged_move(...)?;` (so `MoveTo` to a blocked cell completes cleanly once at its adjusted center).
            - Else: `pathfinder.cancel(id);` if `waypoints != [final_world_pos]` → `set_waypoints(vec![final_world_pos])`, `report.direct_routes_set += 1`.
            - `continue`.
+         - **O(1) disconnected-zone pre-check** (runs **before** already-routed dedup; exact iff for no-corner-cut 8-connected A* reachability): if `!ctx.path_grid.zones_dirty() && ctx.path_grid.zone_of(start_cell) != ctx.path_grid.zone_of(goal_cell)`:
+           - If `clear_nav_if_any(...)?` increments `report.paths_cleared`.
+           - `stop_if_unengaged_move(...)?;` (stops `MoveTo`/targetless `AttackMove` to `Idle`; leaves `AttackTarget`/`Guard`/target-holding `AttackMove` active with zero A* queue churn).
+           - `continue`.
          - **Already routed to `goal_cell`** (`motion.waypoints().last().is_some_and(|&last| path_cell_of(last) == goal_cell)`):
            - `pathfinder.cancel(id);`
            - If `motion.waypoints().last().copied() != Some(final_world_pos)`: clone `waypoints`, replace last element with `final_world_pos`, `set_waypoints`, `report.direct_routes_set += 1`.
            - `continue`.
          - **Existing matching result or pending request** (`pathfinder.result(id).is_some_and(|r| r.goal == goal_cell) || pathfinder.pending_request(id).is_some_and(|r| r.goal == goal_cell)`): `continue`.
-         - **O(1) disconnected-zone pre-check** (exact iff for no-corner-cut 8-connected A* reachability): if `!ctx.path_grid.zones_dirty() && ctx.path_grid.zone_of(start_cell) != ctx.path_grid.zone_of(goal_cell)`:
-           - If `clear_nav_if_any(...)?` increments `report.paths_cleared`.
-           - `stop_if_unengaged_move(...)?;` (stops `MoveTo`/targetless `AttackMove` to `Idle`; leaves `AttackTarget`/`Guard`/target-holding `AttackMove` active with zero A* queue churn).
-           - `continue`.
          - **Enqueue new request**: `pathfinder.cancel(id);` (drops any stale search/result for an old goal while leaving existing `motion.waypoints` intact if deferred) then `pathfinder.enqueue(ctx.path_grid, PathRequest { unit_id: id, start: start_cell, goal: goal_cell })`:
            - `Ok(())` → `report.requests_enqueued += 1`
            - `Err(PathfinderError::QueueFull | PathfinderError::CapacityExceeded)` → `report.requests_deferred += 1`
@@ -162,7 +162,7 @@ Add three methods on `Pathfinder`:
        - `tightened = tighten_path(ctx.path_grid, &result.path);`
        - If `tightened.is_empty()` → `take_result(id)`, `motions.clear_waypoints(ctx.arena, id)`, `report.applied_found += 1`.
        - Else computes `anchor_idx = tightened.iter().rposition(|&c| c == start_cell)`.
-       - **Contiguous chunk provenance check (`> MAX_MOTION_WAYPOINTS` tightened paths):** if `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and current `motion.waypoints()` is a non-empty contiguous slice of `tightened` cell centers whose `slice_end < tightened.len() - 1`, `slice_start >= anchor_idx.unwrap_or(0) + 1`, `slice_end <= anchor_idx.unwrap_or(0) + MAX_MOTION_WAYPOINTS`, and (`len >= 2` or `slice_end == anchor_idx.unwrap_or(0) + MAX_MOTION_WAYPOINTS`), keeps `result` cached in `pathfinder.results` and skips without overwriting or incrementing `applied_found` (even when `anchor_idx.is_none()` in an intermediate string-pulled cell).
+       - **Contiguous chunk provenance check (`> MAX_MOTION_WAYPOINTS` tightened paths):** if `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and current `motion.waypoints()` is a non-empty contiguous slice of `tightened` cell centers with `slice_end >= MAX_MOTION_WAYPOINTS` and `slice_end <= tightened.len() - 2` (and when `anchor_idx` is `Some(anchor)`, `slice_start` in `anchor + 1 ..= anchor + 2` and `slice_end <= anchor + MAX_MOTION_WAYPOINTS`; when `anchor_idx` is `None`, any valid `slice_start >= 1` so chunk 2+ survives intermediate string-pulled cells), keeps `result` cached in `pathfinder.results` and skips without overwriting or incrementing `applied_found`.
        - Else if `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and `anchor_idx.is_none()`, discards `take_result(id)` so the next tick re-paths cleanly.
        - Computes `remaining` after `anchor_idx` (or `tightened[1..]` / `tightened`).
        - If `remaining.is_empty()`: `take_result(id)`, computes `final_pos` (exact `dest` if in `result.goal`, else `path_cell_center(result.goal)`), clears waypoints + `stop_if_unengaged_move` if within `BRAIN_ARRIVAL_RADIUS` else sets `[final_pos]`, increments `report.applied_found += 1`.
