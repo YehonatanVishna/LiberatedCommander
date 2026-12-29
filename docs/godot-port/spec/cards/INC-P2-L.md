@@ -115,7 +115,7 @@ Add three methods on `Pathfinder`:
 
 ### Public Functions
 
-1. `pub fn sync_brain_path_requests<Fr, Fk>(ctx: &NavContext<'_>, brains: &BrainColumns, motions: &mut MotionColumns, pathfinder: &mut Pathfinder, mut entity_radius: Fr, mut target_kind: Fk) -> Result<NavigationSyncReport, ExecutionError> where Fr: FnMut(EntityId) -> Fixed, Fk: FnMut(EntityId) -> UnitKindClass`:
+1. `pub fn sync_brain_path_requests<Fr, Fk>(ctx: &NavContext<'_>, brains: &mut BrainColumns, motions: &mut MotionColumns, pathfinder: &mut Pathfinder, mut entity_radius: Fr, mut target_kind: Fk) -> Result<NavigationSyncReport, ExecutionError> where Fr: FnMut(EntityId) -> Fixed, Fk: FnMut(EntityId) -> UnitKindClass`:
    - Calls `preflight_nav(...)` (atomic, zero mutation on error).
    - Iterates `ctx.arena.iter_alive()` ascending:
      - Skips entities without an attached `Brain` (protects brainless `Pathfinder` entries in `p2c`/`p2f`).
@@ -130,11 +130,11 @@ Add three methods on `Pathfinder`:
          - If `motions.get(ctx.arena, id).is_some_and(|m| m.waypoints() != [dest])`: `motions.set_waypoints(ctx.arena, id, vec![dest])`, `report.direct_routes_set += 1`.
        - **Ground on non-empty grid**:
          - `start_cell = path_cell_of(self_pos)`, `raw_goal_cell = path_cell_of(dest)`.
-         - If `!ctx.path_grid.in_bounds(start_cell)`: if `clear_nav_if_any(...)?` increments `report.paths_cleared`; `continue`.
-         - `let Some(goal_cell) = adjust_destination(ctx.path_grid, raw_goal_cell) else { if clear_nav_if_any(...)? { report.paths_cleared += 1; } continue; };`
+         - If `!ctx.path_grid.in_bounds(start_cell)`: if `clear_nav_if_any(...)?` increments `report.paths_cleared`; `stop_if_unengaged_move(...)` (stops `MoveTo` and targetless `AttackMove` to `Idle`); `continue`.
+         - `let Some(goal_cell) = adjust_destination(ctx.path_grid, raw_goal_cell) else { if clear_nav_if_any(...)? { report.paths_cleared += 1; } stop_if_unengaged_move(...)?; continue; };`
          - `final_world_pos = if goal_cell == raw_goal_cell { dest } else { path_cell_center(goal_cell) };`
          - **Same passable cell fast path** (`start_cell == goal_cell && ctx.path_grid.is_ground_passable(start_cell)`):
-           - If `is_within_radius_2d(self_pos, final_world_pos, BRAIN_ARRIVAL_RADIUS)`: if `clear_nav_if_any(...)?` increments `report.paths_cleared`.
+           - If `is_within_radius_2d(self_pos, final_world_pos, BRAIN_ARRIVAL_RADIUS)`: if `clear_nav_if_any(...)?` increments `report.paths_cleared`; `stop_if_unengaged_move(...)?;` (so `MoveTo` to a blocked cell completes cleanly once at its adjusted center).
            - Else: `pathfinder.cancel(id);` if `waypoints != [final_world_pos]` → `set_waypoints(vec![final_world_pos])`, `report.direct_routes_set += 1`.
            - `continue`.
          - **Already routed to `goal_cell`** (`motion.waypoints().last().is_some_and(|&last| path_cell_of(last) == goal_cell)`):
@@ -142,6 +142,10 @@ Add three methods on `Pathfinder`:
            - If `motion.waypoints().last().copied() != Some(final_world_pos)`: clone `waypoints`, replace last element with `final_world_pos`, `set_waypoints`, `report.direct_routes_set += 1`.
            - `continue`.
          - **Existing matching result or pending request** (`pathfinder.result(id).is_some_and(|r| r.goal == goal_cell) || pathfinder.pending_request(id).is_some_and(|r| r.goal == goal_cell)`): `continue`.
+         - **O(1) disconnected-zone pre-check** (exact iff for no-corner-cut 8-connected A* reachability): if `!ctx.path_grid.zones_dirty() && ctx.path_grid.zone_of(start_cell) != ctx.path_grid.zone_of(goal_cell)`:
+           - If `clear_nav_if_any(...)?` increments `report.paths_cleared`.
+           - `stop_if_unengaged_move(...)?;` (stops `MoveTo`/targetless `AttackMove` to `Idle`; leaves `AttackTarget`/`Guard`/target-holding `AttackMove` active with zero A* queue churn).
+           - `continue`.
          - **Enqueue new request**: `pathfinder.cancel(id);` (drops any stale search/result for an old goal while leaving existing `motion.waypoints` intact if deferred) then `pathfinder.enqueue(ctx.path_grid, PathRequest { unit_id: id, start: start_cell, goal: goal_cell })`:
            - `Ok(())` → `report.requests_enqueued += 1`
            - `Err(PathfinderError::QueueFull | PathfinderError::CapacityExceeded)` → `report.requests_deferred += 1`
@@ -151,16 +155,18 @@ Add three methods on `Pathfinder`:
    - Calls `preflight_nav(...)` (atomic, zero mutation on error).
    - Iterates `ctx.arena.iter_alive()` ascending:
      - Skips entities without attached `Brain`, `health.is_effectively_dead()`, or without attached `Motion`.
-     - Consumes `let Some(result) = pathfinder.take_result(id) else { continue; };` (never touches brainless `pathfinder.results`).
+     - Peeks `pathfinder.result(id)` (never touches brainless `pathfinder.results`).
+     - **Stale / unwanted result guard:** computes `desired = desired_brain_destination(...)` and `expected_goal = desired.and_then(|d| adjust_destination(ctx.path_grid, path_cell_of(d)))`. If `desired.is_none()` or `expected_goal != Some(result.goal)`: consumes `take_result(id)`, clears waypoints if `desired.is_none()`, and `continue` (does not increment `applied_found`/`applied_unreachable` or overwrite active routes/orders).
      - **`PathOutcome::Found`**:
        - `tightened = tighten_path(ctx.path_grid, &result.path);`
-       - If `tightened.is_empty()` → `motions.clear_waypoints(ctx.arena, id)`.
-       - Else map slice `if tightened.len() > 1 { &tightened[1..] } else { &tightened[..] }` via `path_cell_center` into `Vec<FixedVec2>`; recompute `desired = desired_brain_destination(...)`; if `desired == Some(dest)` and `path_cell_of(dest) == result.goal` and `waypoints.len() <= MAX_MOTION_WAYPOINTS`, replace last waypoint with exact `dest` (fixes 10u cell-center vs 1u arrival-radius mismatch; paths longer than `MAX_MOTION_WAYPOINTS` truncate and re-path once closer); `waypoints.truncate(MAX_MOTION_WAYPOINTS);` `motions.set_waypoints(ctx.arena, id, waypoints)`.
-       - Increment `report.applied_found += 1` (including the unreachable empty-tightened branch).
+       - If `tightened.is_empty()` → `take_result(id)`, `motions.clear_waypoints(ctx.arena, id)`, `report.applied_found += 1`.
+       - Else computes `anchor_idx = tightened.iter().rposition(|&c| c == start_cell)`. If `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and `anchor_idx.is_none()`, discards `take_result(id)` so the next tick re-paths cleanly.
+       - Computes `remaining` after `anchor_idx` (or `tightened[1..]` / `tightened`).
+       - If `remaining.is_empty()`: `take_result(id)`, computes `final_pos` (exact `dest` if in `result.goal`, else `path_cell_center(result.goal)`), clears waypoints + `stop_if_unengaged_move` if within `BRAIN_ARRIVAL_RADIUS` else sets `[final_pos]`, increments `report.applied_found += 1`.
+       - If `remaining.len() > MAX_MOTION_WAYPOINTS`: **keeps `result` cached in `pathfinder.results`** (no per-tick A* re-enqueue). If current `motion.waypoints().last()` already matches a cell center in `remaining`, skips without overwriting or incrementing `applied_found`; else sets the first `MAX_MOTION_WAYPOINTS` cell centers and increments `report.applied_found += 1`.
+       - Else (`1 <= remaining.len() <= MAX_MOTION_WAYPOINTS`): `take_result(id)`, maps `remaining` via `path_cell_center`, replaces last waypoint with exact `dest` when `path_cell_of(dest) == result.goal`, calls `motions.set_waypoints(ctx.arena, id, waypoints)`, increments `report.applied_found += 1`.
      - **`PathOutcome::Unreachable`**:
-       - `motions.clear_waypoints(ctx.arena, id)`.
-       - If `matches!(brain.order(), BrainOrder::MoveTo(_))` or (`matches!(brain.order(), BrainOrder::AttackMove(_)) && brain.acquired_target().is_none()`): `brains.stop(ctx.arena, id)`.
-       - `report.applied_unreachable += 1`.
+       - `take_result(id)`, `motions.clear_waypoints(ctx.arena, id)`, calls `stop_if_unengaged_move(ctx.arena, id, brains)?` (stops `MoveTo` and targetless `AttackMove` to `Idle`; leaves `AttackTarget`/`Guard`/target-holding `AttackMove` active), increments `report.applied_unreachable += 1`.
 
 3. `pub fn advance_auto_fire<Fr, Fm, Fa>(ctx: &AutoFireContext<'_>, components: &mut EntityColumns, weapons: &mut WeaponColumns, projectiles: &mut ProjectileStore, mut entity_radius: Fr, mut target_meta: Fm, mut attacker_mods: Fa) -> Result<AutoFireTickReport, ExecutionError> where Fr: FnMut(EntityId) -> Fixed, Fm: FnMut(EntityId) -> DamageTargetMeta, Fa: FnMut(EntityId) -> AttackerModifiers`:
    - **Atomic mutation-free preflight:**
@@ -191,7 +197,7 @@ Add three methods on `Pathfinder`:
 - **`world.rs`** (`SNAPSHOT_FORMAT_VERSION` stays `10`, no snapshot/hash/field changes):
   - **Phase 5 exact sub-order:**
     1. `let _ = self.brains.advance_all(&self.entities, &self.components, &self.partition, &self.weapons, &mut self.turrets, |_| UnitKindClass::Other);`
-    2. Construct `nav_ctx = NavContext { arena: &self.entities, components: &self.components, weapons: &self.weapons, path_grid: &self.path_grid }` and run `let _ = sync_brain_path_requests(&nav_ctx, &self.brains, &mut self.motions, &mut self.pathfinder, |_| Fixed::ZERO, |_| UnitKindClass::Other);`
+    2. Construct `nav_ctx = NavContext { arena: &self.entities, components: &self.components, weapons: &self.weapons, path_grid: &self.path_grid }` and run `let _ = sync_brain_path_requests(&nav_ctx, &mut self.brains, &mut self.motions, &mut self.pathfinder, |_| Fixed::ZERO, |_| UnitKindClass::Other);`
     3. `let _ = self.pathfinder.process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);`
     4. Construct `nav_ctx` and run `let _ = apply_brain_path_results(&nav_ctx, &mut self.brains, &mut self.motions, &mut self.pathfinder, |_| Fixed::ZERO, |_| UnitKindClass::Other);`
     5. `let _ = self.turrets.advance_all(&self.entities, &self.components);`
