@@ -87,7 +87,7 @@ Add three methods on `Pathfinder`:
 - `#[derive(Copy, Clone, Debug)] pub struct NavContext<'a> { pub arena: &'a EntityArena, pub components: &'a EntityColumns, pub weapons: &'a WeaponColumns, pub path_grid: &'a PathGrid }`
 - `#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)] pub struct NavigationSyncReport { pub processed: u32, pub requests_enqueued: u32, pub requests_deferred: u32, pub direct_routes_set: u32, pub paths_cleared: u32 }`
 - `#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)] pub struct NavigationApplyReport { pub applied_found: u32, pub applied_unreachable: u32 }`
-- `#[derive(Copy, Clone, Debug)] pub struct AutoFireContext<'a> { pub arena: &'a EntityArena, pub brains: &'a BrainColumns, pub turrets: &'a TurretColumns, pub partition: &'a PartitionGrid, pub combat: &'a CombatContext<'a>, pub max_target_bounding_radius: Fixed }`
+- `#[derive(Copy, Clone)] pub struct AutoFireContext<'a> { pub arena: &'a EntityArena, pub brains: &'a BrainColumns, pub turrets: &'a TurretColumns, pub partition: &'a PartitionGrid, pub combat: &'a CombatContext<'a>, pub max_target_bounding_radius: Fixed }`
 - `#[derive(Clone, Debug, PartialEq, Eq)] pub struct AutoFireShotRecord { pub attacker: EntityId, pub target: EntityId, pub weapon: WeaponKind, pub outcome: FireShotOutcome }`
 - `#[derive(Clone, Debug, Default, PartialEq, Eq)] pub struct AutoFireTickReport { pub processed: u32, pub shots: Vec<AutoFireShotRecord>, pub shots_deferred_capacity: u32 }`
 
