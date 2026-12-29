@@ -12,6 +12,7 @@ use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
 use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
+use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,7 +50,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 6;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 7;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -67,6 +68,7 @@ pub struct WorldSnapshot {
     pub components: EntityColumnsSnapshot,
     pub motions: MotionColumnsSnapshot,
     pub physics: PhysicsColumnsSnapshot,
+    pub weapons: WeaponColumnsSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -98,6 +100,7 @@ pub struct World {
     components: EntityColumns,
     motions: MotionColumns,
     physics: PhysicsColumns,
+    weapons: WeaponColumns,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -122,6 +125,7 @@ impl World {
             components: EntityColumns::new(),
             motions: MotionColumns::new(),
             physics: PhysicsColumns::new(),
+            weapons: WeaponColumns::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -190,6 +194,14 @@ impl World {
         &self.physics
     }
 
+    pub fn entity_weapons(&self, id: EntityId) -> Option<&WeaponSetState> {
+        self.weapons.get(&self.entities, id)
+    }
+
+    pub fn weapons(&self) -> &WeaponColumns {
+        &self.weapons
+    }
+
     pub fn partition(&self) -> &PartitionGrid {
         &self.partition
     }
@@ -253,6 +265,9 @@ impl World {
             &mut self.partition,
         );
 
+        // Phase 8 (Weapons): tick active weapon slot cooldowns and clip reloads.
+        let _ = self.weapons.tick_all_cooldowns(&self.entities);
+
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
         self.tick = self.tick.wrapping_add(1);
@@ -283,6 +298,7 @@ impl World {
             components: self.components.to_snapshot(),
             motions: self.motions.to_snapshot(&self.entities),
             physics: self.physics.to_snapshot(&self.entities),
+            weapons: self.weapons.to_snapshot(&self.entities),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -310,6 +326,8 @@ impl World {
             .map_err(|_| SnapshotError("invalid motion columns snapshot"))?;
         let physics = PhysicsColumns::from_snapshot(&entities, &snap.physics)
             .map_err(|_| SnapshotError("invalid physics columns snapshot"))?;
+        let weapons = WeaponColumns::from_snapshot(&entities, &snap.weapons)
+            .map_err(|_| SnapshotError("invalid weapon columns snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -350,6 +368,7 @@ impl World {
             components,
             motions,
             physics,
+            weapons,
             partition,
             path_grid,
             pathfinder,
@@ -364,6 +383,7 @@ impl World {
         self.components.write_canonical(&mut w);
         self.motions.write_canonical(&self.entities, &mut w);
         self.physics.write_canonical(&self.entities, &mut w);
+        self.weapons.write_canonical(&self.entities, &mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

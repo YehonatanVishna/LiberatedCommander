@@ -8,8 +8,8 @@ use lc_sim::{
     MAX_PARTITION_CELL, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumnsSnapshot,
     PARTITION_CELL_SIZE_RAW, PARTITION_GRID_SNAPSHOT_FORMAT_VERSION,
     PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionCell, PartitionCellSnapshot, PartitionGrid,
-    PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand, TransformSnapshot, World,
-    WorldSnapshot,
+    PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand, TransformSnapshot,
+    WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World, WorldSnapshot,
 };
 
 fn make_health(
@@ -52,6 +52,10 @@ fn apply_to_world_snapshot(
     };
     snap.physics = PhysicsColumnsSnapshot {
         format_version: PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.weapons = WeaponColumnsSnapshot {
+        format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
     };
 }
@@ -126,8 +130,8 @@ fn continuation_commands_for_tick(tick: u64) -> Vec<SimCommand> {
 fn p2b_world_snapshot_and_hash_cover_components_and_partition() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     let base_snapshot = world.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 6);
-    assert_eq!(base_snapshot.format_version, 6);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 7);
+    assert_eq!(base_snapshot.format_version, 7);
     assert_eq!(
         base_snapshot.components.format_version,
         ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -408,6 +412,8 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Physics columns: 1 slot, absent.
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Weapon columns: 1 slot, absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -435,7 +441,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 209);
+    assert_eq!(expected.len(), 214);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -450,6 +456,8 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     // Motion columns: zero slots.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Physics columns: zero slots.
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    // Weapon columns: zero slots.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Partition: zero cells.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
@@ -472,7 +480,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected_empty.len(), 122);
+    assert_eq!(expected_empty.len(), 126);
     let empty = World::new(42, 2, 100);
     assert_ne!(world.hash_state(), empty.hash_state());
     assert_eq!(

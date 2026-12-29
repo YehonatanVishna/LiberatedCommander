@@ -15,6 +15,7 @@ mod path_grid;
 mod path_ops;
 mod pathfinder;
 mod physics;
+mod weapon;
 mod world;
 
 pub use clock::{
@@ -75,6 +76,12 @@ pub use physics::{
     PHYSICS_VELOCITY_STOP_THRESHOLD, PHYSICS_VELOCITY_STOP_THRESHOLD_RAW, PhysicsColumns,
     PhysicsColumnsSnapshot, PhysicsConfig, PhysicsError, PhysicsSlotSnapshot, PhysicsState,
     integrate_physics,
+};
+pub use weapon::{
+    ProjectileKind, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WEAPON_PROFILE_COUNT, WEAPON_PROFILES,
+    WEAPON_RANGE_ADJUSTMENT, WEAPON_RANGE_ADJUSTMENT_RAW, WEAPON_SLOT_COUNT, WeaponColumns,
+    WeaponColumnsSnapshot, WeaponEntitySlotSnapshot, WeaponError, WeaponKind, WeaponProfile,
+    WeaponSetState, WeaponSlotIndex, WeaponSlotState, WeaponSlotStateSnapshot,
 };
 pub use world::{
     MAX_PENDING_COMMANDS, PlayerTreasury, SNAPSHOT_FORMAT_VERSION, SimCommand, SnapshotError,
