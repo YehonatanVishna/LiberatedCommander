@@ -16,6 +16,7 @@ mod path_ops;
 mod pathfinder;
 mod physics;
 mod projectile;
+mod turret;
 mod weapon;
 mod world;
 
@@ -89,6 +90,14 @@ pub use projectile::{
     SimPoint3, WeaponDeliveryParams, compute_projectile_arc_peak, compute_projectile_flight_ticks,
     deliver_weapon_damage, fire_weapon_shot, is_within_splash_sphere_3d,
     sample_projectile_position,
+};
+pub use turret::{
+    TURRET_ALIGN_TOLERANCE_RAW, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    TURRET_DEFAULT_PITCH_RATE_RAW, TURRET_DEFAULT_RECENTER_TICKS, TURRET_DEFAULT_TURN_RATE_RAW,
+    TURRET_MAX_PITCH_LIMIT_RAW, TURRET_MIN_PITCH_LIMIT_RAW, TurretColumns, TurretColumnsSnapshot,
+    TurretConfig, TurretConfigSnapshot, TurretError, TurretMode, TurretSlotSnapshot, TurretState,
+    TurretTarget, TurretTargetSnapshot, advance_pitch_toward, compute_desired_turret_angles,
+    step_turret,
 };
 pub use weapon::{
     ProjectileKind, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WEAPON_PROFILE_COUNT, WEAPON_PROFILES,

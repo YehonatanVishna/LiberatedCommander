@@ -8,7 +8,8 @@ use lc_sim::{
     MAX_PARTITION_CELL, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumnsSnapshot,
     PARTITION_CELL_SIZE_RAW, PARTITION_GRID_SNAPSHOT_FORMAT_VERSION,
     PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionCell, PartitionCellSnapshot, PartitionGrid,
-    PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand, TransformSnapshot,
+    PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand,
+    TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TransformSnapshot, TurretColumnsSnapshot,
     WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World, WorldSnapshot,
 };
 
@@ -56,6 +57,10 @@ fn apply_to_world_snapshot(
     };
     snap.weapons = WeaponColumnsSnapshot {
         format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.turrets = TurretColumnsSnapshot {
+        format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
     };
 }
@@ -130,8 +135,8 @@ fn continuation_commands_for_tick(tick: u64) -> Vec<SimCommand> {
 fn p2b_world_snapshot_and_hash_cover_components_and_partition() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     let base_snapshot = world.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
-    assert_eq!(base_snapshot.format_version, 8);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
+    assert_eq!(base_snapshot.format_version, 9);
     assert_eq!(
         base_snapshot.components.format_version,
         ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -416,6 +421,8 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Projectile store: empty (next_id 1, len 0).
     expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Turret columns: 1 slot, absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -443,7 +450,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 226);
+    assert_eq!(expected.len(), 231);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -463,6 +470,8 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Projectile store: empty (next_id 1, len 0).
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Turret columns: zero slots.
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Partition: zero cells.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Path grid: empty grid (width 0, height 0, zones_dirty false).
@@ -484,7 +493,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected_empty.len(), 138);
+    assert_eq!(expected_empty.len(), 142);
     let empty = World::new(42, 2, 100);
     assert_ne!(world.hash_state(), empty.hash_state());
     assert_eq!(

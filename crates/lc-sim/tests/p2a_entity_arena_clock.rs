@@ -9,8 +9,9 @@ use lc_sim::{
     LOGIC_TICKS_PER_SECOND, MAX_ENTITY_SLOTS, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
     MotionColumnsSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid,
     PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand, SimPhase, SnapshotError,
-    TICK_DURATION, TICK_DURATION_RAW, TransformSnapshot, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
-    WeaponColumnsSnapshot, World, WorldSnapshot, ms_to_ticks_ceil,
+    TICK_DURATION, TICK_DURATION_RAW, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TransformSnapshot,
+    TurretColumnsSnapshot, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World,
+    WorldSnapshot, ms_to_ticks_ceil,
 };
 
 fn alloc_ok(arena: &mut EntityArena) -> Result<EntityId, String> {
@@ -87,6 +88,10 @@ fn attach_default_components(snap: &mut WorldSnapshot) -> Result<(), String> {
     };
     snap.weapons = WeaponColumnsSnapshot {
         format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.turrets = TurretColumnsSnapshot {
+        format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
     };
     Ok(())
@@ -429,7 +434,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     assert_eq!(world.alive_entity_count(), 0);
     assert_eq!(world.live_entities().count(), 0);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
     let base = world.to_snapshot();
     assert_eq!(base.format_version, SNAPSHOT_FORMAT_VERSION);
     assert_eq!(base.entities, EntityArena::new().to_snapshot());

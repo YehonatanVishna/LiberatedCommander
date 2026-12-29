@@ -15,6 +15,7 @@ use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
 use crate::projectile::{
     CombatContext, DamageTargetMeta, ProjectileStore, ProjectileStoreSnapshot,
 };
+use crate::turret::{TurretColumns, TurretColumnsSnapshot, TurretState};
 use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
@@ -53,7 +54,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 8;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 9;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -73,6 +74,7 @@ pub struct WorldSnapshot {
     pub physics: PhysicsColumnsSnapshot,
     pub weapons: WeaponColumnsSnapshot,
     pub projectiles: ProjectileStoreSnapshot,
+    pub turrets: TurretColumnsSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -106,6 +108,7 @@ pub struct World {
     physics: PhysicsColumns,
     weapons: WeaponColumns,
     projectiles: ProjectileStore,
+    turrets: TurretColumns,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -132,6 +135,7 @@ impl World {
             physics: PhysicsColumns::new(),
             weapons: WeaponColumns::new(),
             projectiles: ProjectileStore::new(),
+            turrets: TurretColumns::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -212,6 +216,14 @@ impl World {
         &self.projectiles
     }
 
+    pub fn entity_turret(&self, id: EntityId) -> Option<&TurretState> {
+        self.turrets.get(&self.entities, id)
+    }
+
+    pub fn turrets(&self) -> &TurretColumns {
+        &self.turrets
+    }
+
     pub fn partition(&self) -> &PartitionGrid {
         &self.partition
     }
@@ -259,10 +271,11 @@ impl World {
             }
         }
 
-        // Phase 5 (UnitAi): service budgeted pathfinding requests on the bound path grid.
+        // Phase 5 (UnitAi): service budgeted pathfinding requests and advance turret tracking.
         let _ = self
             .pathfinder
             .process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);
+        let _ = self.turrets.advance_all(&self.entities, &self.components);
 
         // Phase 6 (Movement): integrate active motion state and update transforms/partition cells.
         let _ = self
@@ -325,6 +338,7 @@ impl World {
             physics: self.physics.to_snapshot(&self.entities),
             weapons: self.weapons.to_snapshot(&self.entities),
             projectiles: self.projectiles.to_snapshot(),
+            turrets: self.turrets.to_snapshot(&self.entities),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -356,6 +370,8 @@ impl World {
             .map_err(|_| SnapshotError("invalid weapon columns snapshot"))?;
         let projectiles = ProjectileStore::from_snapshot(&snap.projectiles)
             .map_err(|_| SnapshotError("invalid projectile store snapshot"))?;
+        let turrets = TurretColumns::from_snapshot(&entities, &snap.turrets)
+            .map_err(|_| SnapshotError("invalid turret columns snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -398,6 +414,7 @@ impl World {
             physics,
             weapons,
             projectiles,
+            turrets,
             partition,
             path_grid,
             pathfinder,
@@ -414,6 +431,7 @@ impl World {
         self.physics.write_canonical(&self.entities, &mut w);
         self.weapons.write_canonical(&self.entities, &mut w);
         self.projectiles.write_canonical(&mut w);
+        self.turrets.write_canonical(&self.entities, &mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

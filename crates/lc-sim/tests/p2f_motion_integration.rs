@@ -8,6 +8,7 @@ use lc_sim::{
     MotionState, MotionWaypointSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionCell,
     PartitionGrid, PathCell, PathGrid, PathOutcome, PathRequest, PathTerrain, Pathfinder,
     PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand,
+    TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TurretColumnsSnapshot,
     WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World, WorldSnapshot,
     partition_cell_of,
 };
@@ -56,6 +57,10 @@ fn apply_world_parts(
     };
     snap.weapons = WeaponColumnsSnapshot {
         format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.turrets = TurretColumnsSnapshot {
+        format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
     };
     snap.partition = grid.to_snapshot();
@@ -138,7 +143,7 @@ fn p2f_world_step_tick_phase_six_integrates_active_motions() -> Result<(), Strin
     snap.path_grid = path_grid.to_snapshot();
     snap.pathfinder = pathfinder.to_snapshot();
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
     assert_eq!(world.to_snapshot(), snap);
 
     world.step_tick();
@@ -436,6 +441,10 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
         format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
+    snap.turrets = TurretColumnsSnapshot {
+        format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
     assert_eq!(world.to_snapshot(), snap);
     let before = world.hash_state();
@@ -493,6 +502,10 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
     };
     stale_snap.weapons = WeaponColumnsSnapshot {
         format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    stale_snap.turrets = TurretColumnsSnapshot {
+        format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
     let mut stale_world = World::from_snapshot(&stale_snap).map_err(|e| e.to_string())?;
@@ -564,6 +577,10 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
     };
     positive_snap.weapons = WeaponColumnsSnapshot {
         format_version: WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    positive_snap.turrets = TurretColumnsSnapshot {
+        format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
     let mut positive_world = World::from_snapshot(&positive_snap).map_err(|e| e.to_string())?;

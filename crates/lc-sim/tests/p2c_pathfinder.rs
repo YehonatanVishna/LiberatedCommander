@@ -83,7 +83,7 @@ fn apply_path_state(snap: &mut WorldSnapshot, grid: &PathGrid, pf: &Pathfinder) 
 #[test]
 fn p2c_world_snapshot_and_hash_cover_path_grid_and_pathfinder() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
     let empty = world.to_snapshot();
     assert_eq!(empty.path_grid, PathGrid::empty().to_snapshot());
     assert_eq!(empty.pathfinder, Pathfinder::new().to_snapshot());
@@ -259,6 +259,8 @@ fn p2c_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     // Projectile store: empty (next_id 1, len 0).
     expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Turret columns: zero slots.
+    expected.extend_from_slice(&[0, 0, 0, 0]);
     // Partition: zero cells.
     expected.extend_from_slice(&[0, 0, 0, 0]);
     // Path grid: width 2, height 1, terrain Clear/Water, two zero blockers, clean.
@@ -289,7 +291,7 @@ fn p2c_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 172);
+    assert_eq!(expected.len(), 176);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -309,6 +311,8 @@ fn p2c_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Projectile store: empty (next_id 1, len 0).
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Turret columns: zero slots.
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Partition: zero cells.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Empty path grid.
@@ -331,7 +335,7 @@ fn p2c_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected_empty.len(), 138);
+    assert_eq!(expected_empty.len(), 142);
     let empty_world = World::new(42, 2, 100);
     assert_eq!(
         empty_world.hash_state(),
