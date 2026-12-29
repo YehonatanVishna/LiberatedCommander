@@ -223,10 +223,14 @@ impl ArmorProfile {
         Self { mults }
     }
 
-    pub fn from_resolved(multiples: [Fixed; 8]) -> Self {
+    pub const fn from_resolved(multiples: [Fixed; 8]) -> Self {
         let mut mults = multiples;
-        for v in mults.iter_mut() {
-            *v = (*v).max(Fixed::ZERO);
+        let mut i = 0_usize;
+        while i < 8 {
+            if mults[i].to_raw() < 0 {
+                mults[i] = Fixed::ZERO;
+            }
+            i += 1;
         }
         Self { mults }
     }
@@ -249,6 +253,68 @@ impl ArmorTable {
 
     pub const fn get(&self, id: ArmorId) -> &ArmorProfile {
         &self.rows[id.index()]
+    }
+}
+
+const fn armor_row_from_raw(raw: [i32; 8]) -> ArmorProfile {
+    ArmorProfile::from_resolved([
+        Fixed::from_raw(raw[0]),
+        Fixed::from_raw(raw[1]),
+        Fixed::from_raw(raw[2]),
+        Fixed::from_raw(raw[3]),
+        Fixed::from_raw(raw[4]),
+        Fixed::from_raw(raw[5]),
+        Fixed::from_raw(raw[6]),
+        Fixed::from_raw(raw[7]),
+    ])
+}
+
+/// Default 10-row armor matrix matching `docs/godot-port/oracles/inc_c3_damage_vectors.txt`.
+pub const fn default_armor_table() -> ArmorTable {
+    ArmorTable::new([
+        // 0 ArmorDefault
+        armor_row_from_raw([
+            65_536, 65_536, 65_536, 65_536, 65_536, 65_536, 65_536, 65_536,
+        ]),
+        // 1 ArmorCommandCenter
+        armor_row_from_raw([42_598, 52_429, 22_938, 16_384, 13_107, 0, 16_384, 0]),
+        // 2 ArmorStructure
+        armor_row_from_raw([49_152, 62_259, 39_322, 19_661, 16_384, 0, 19_661, 0]),
+        // 3 ArmorInfantry
+        armor_row_from_raw([22_938, 65_536, 98_304, 78_643, 0, 85_197, 65_536, 131_072]),
+        // 4 ArmorHero
+        armor_row_from_raw([26_214, 52_429, 52_429, 45_875, 0, 32_768, 42_598, 58_982]),
+        // 5 ArmorDozer
+        armor_row_from_raw([55_706, 58_982, 26_214, 26_214, 65_536, 0, 22_938, 0]),
+        // 6 ArmorVehicleLight
+        armor_row_from_raw([65_536, 62_259, 39_322, 42_598, 65_536, 0, 32_768, 0]),
+        // 7 ArmorVehicleMedium
+        armor_row_from_raw([65_536, 55_706, 26_214, 22_938, 65_536, 0, 16_384, 0]),
+        // 8 ArmorVehicleHeavy
+        armor_row_from_raw([55_706, 49_152, 16_384, 13_107, 65_536, 0, 9_830, 0]),
+        // 9 ArmorAircraft
+        armor_row_from_raw([78_643, 58_982, 13_107, 72_090, 65_536, 0, 19_661, 0]),
+    ])
+}
+
+/// Default damage composition rules matching `docs/godot-port/oracles/inc_c3_damage_vectors.txt`.
+pub const fn default_damage_rules() -> DamageRules {
+    DamageRules {
+        hazmat_target_kind: UnitKindClass::Infantry,
+        hazmat_poison_armor_override: Fixed::ZERO,
+        hazmat_flame_mult: Fixed::from_raw(32_768),
+        composite_target_kind: UnitKindClass::Vehicle,
+        composite_taken_mult: Fixed::from_raw(52_429),
+        type_bonus_damage_type: DamageType::ArmorPiercing,
+        type_bonus_mult: Fixed::from_raw(81_920),
+        veterancy_mults: [
+            Fixed::from_raw(65_536),
+            Fixed::from_raw(72_090),
+            Fixed::from_raw(78_643),
+            Fixed::from_raw(85_197),
+        ],
+        cohesion_squad_mult: Fixed::from_raw(78_643),
+        cohesion_iron_mult: Fixed::from_raw(88_474),
     }
 }
 
@@ -1178,5 +1244,64 @@ mod tests {
             DamageableState::new(Fixed::from_raw(-1), Fixed::ONE, ArmorId::ArmorDefault),
             Err(CombatError::InvalidHealth)
         ),);
+    }
+
+    #[test]
+    fn default_armor_table_and_rules_match_known_values() {
+        let table = default_armor_table();
+        let expected_rows: [[i32; 8]; 10] = [
+            [
+                65_536, 65_536, 65_536, 65_536, 65_536, 65_536, 65_536, 65_536,
+            ],
+            [42_598, 52_429, 22_938, 16_384, 13_107, 0, 16_384, 0],
+            [49_152, 62_259, 39_322, 19_661, 16_384, 0, 19_661, 0],
+            [22_938, 65_536, 98_304, 78_643, 0, 85_197, 65_536, 131_072],
+            [26_214, 52_429, 52_429, 45_875, 0, 32_768, 42_598, 58_982],
+            [55_706, 58_982, 26_214, 26_214, 65_536, 0, 22_938, 0],
+            [65_536, 62_259, 39_322, 42_598, 65_536, 0, 32_768, 0],
+            [65_536, 55_706, 26_214, 22_938, 65_536, 0, 16_384, 0],
+            [55_706, 49_152, 16_384, 13_107, 65_536, 0, 9_830, 0],
+            [78_643, 58_982, 13_107, 72_090, 65_536, 0, 19_661, 0],
+        ];
+        for (armor, expected) in ArmorId::ALL.into_iter().zip(expected_rows) {
+            let profile = table.get(armor);
+            for (dt, raw) in DamageType::ALL.into_iter().zip(expected) {
+                assert_eq!(profile.multiplier(dt).to_raw(), raw);
+            }
+        }
+
+        let rules = default_damage_rules();
+        assert_eq!(rules.hazmat_target_kind, UnitKindClass::Infantry);
+        assert_eq!(rules.hazmat_poison_armor_override, Fixed::ZERO);
+        assert_eq!(rules.hazmat_flame_mult.to_raw(), 32_768);
+        assert_eq!(rules.composite_target_kind, UnitKindClass::Vehicle);
+        assert_eq!(rules.composite_taken_mult.to_raw(), 52_429);
+        assert_eq!(rules.type_bonus_damage_type, DamageType::ArmorPiercing);
+        assert_eq!(rules.type_bonus_mult.to_raw(), 81_920);
+        assert_eq!(
+            rules.veterancy_mults.map(Fixed::to_raw),
+            [65_536, 72_090, 78_643, 85_197]
+        );
+        assert_eq!(rules.cohesion_squad_mult.to_raw(), 78_643);
+        assert_eq!(rules.cohesion_iron_mult.to_raw(), 88_474);
+
+        // Sniper vs ArmorInfantry: 2x (160 * 131_072 = 20_971_520)
+        let sniper = input_with(DamageType::Sniper, 10_485_760, UnitKindClass::Infantry);
+        assert_eq!(
+            resolve_damage(&sniper, table.get(ArmorId::ArmorInfantry), &rules).to_raw(),
+            20_971_520
+        );
+        // Laser vs ArmorInfantry: 0x
+        let laser = input_with(DamageType::Laser, 1_638_400, UnitKindClass::Infantry);
+        assert_eq!(
+            resolve_damage(&laser, table.get(ArmorId::ArmorInfantry), &rules).to_raw(),
+            0
+        );
+        // ArmorPiercing vs ArmorVehicleHeavy: 0.85x (68 * 55_706 = 3_788_008)
+        let ap = input_with(DamageType::ArmorPiercing, 4_456_448, UnitKindClass::Vehicle);
+        assert_eq!(
+            resolve_damage(&ap, table.get(ArmorId::ArmorVehicleHeavy), &rules).to_raw(),
+            3_788_008
+        );
     }
 }

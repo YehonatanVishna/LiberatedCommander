@@ -429,7 +429,7 @@ fn p2a_world_hash_and_snapshot_cover_entity_arena() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     assert_eq!(world.alive_entity_count(), 0);
     assert_eq!(world.live_entities().count(), 0);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 7);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
     let base = world.to_snapshot();
     assert_eq!(base.format_version, SNAPSHOT_FORMAT_VERSION);
     assert_eq!(base.entities, EntityArena::new().to_snapshot());

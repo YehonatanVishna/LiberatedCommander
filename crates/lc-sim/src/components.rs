@@ -4,7 +4,9 @@
 use lc_math::{Angle, CanonicalWriter, Fixed, FixedVec2};
 use serde::{Deserialize, Serialize};
 
-use crate::combat::{DamageableSnapshot, DamageableState};
+use crate::combat::{
+    ArmorTable, DamageInput, DamageOutcome, DamageRules, DamageableSnapshot, DamageableState,
+};
 use crate::entity::{ArenaError, EntityArena, EntityId, MAX_ENTITY_SLOTS};
 
 pub const ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION: u32 = 1;
@@ -218,6 +220,30 @@ impl EntityColumns {
         };
         slot.transform = transform;
         Ok(())
+    }
+
+    /// Applies resolved weapon damage to an alive entity's health column only.
+    pub fn apply_damage(
+        &mut self,
+        arena: &EntityArena,
+        id: EntityId,
+        input: &DamageInput,
+        armor_table: &ArmorTable,
+        rules: &DamageRules,
+        tick: u64,
+    ) -> Result<DamageOutcome, EntityColumnsError> {
+        if self.slots.len() != arena.slot_count() {
+            return Err(EntityColumnsError::Desynchronized);
+        }
+        if !arena.is_alive(id) {
+            return Err(EntityColumnsError::Desynchronized);
+        }
+        let slot_idx =
+            usize::try_from(id.slot()).map_err(|_| EntityColumnsError::Desynchronized)?;
+        let Some(Some(entry)) = self.slots.get_mut(slot_idx) else {
+            return Err(EntityColumnsError::Desynchronized);
+        };
+        Ok(entry.health.apply_damage(input, armor_table, rules, tick))
     }
 
     fn slot_for(&self, arena: &EntityArena, id: EntityId) -> Option<&EntitySlotComponents> {
@@ -944,6 +970,94 @@ mod tests {
         assert_eq!(columns.owner(&arena, id0), Some(1));
         assert_eq!(columns.template_index(&arena, id0), Some(11));
         assert_eq!(columns.health(&arena, id0), Some(&h0));
+        Ok(())
+    }
+
+    #[test]
+    fn entity_columns_apply_damage_and_desync_guards() -> Result<(), String> {
+        use crate::combat::{DamageType, UnitKindClass, default_armor_table, default_damage_rules};
+
+        let armor_table = default_armor_table();
+        let rules = default_damage_rules();
+        let mut arena = EntityArena::new();
+        let mut columns = EntityColumns::new();
+        let t0 = EntityTransform::new(
+            FixedVec2::new(Fixed::from_raw(10), Fixed::from_raw(20)),
+            Fixed::from_raw(30),
+            Angle::from_raw(40),
+        );
+        let h0 = health_state(100, 100, ArmorId::ArmorVehicleHeavy)?;
+        let id0 = columns
+            .spawn(&mut arena, t0, 1, 11, h0)
+            .map_err(|e| e.to_string())?;
+        let hit = DamageInput {
+            damage_type: DamageType::ArmorPiercing,
+            base_damage: Fixed::from_raw(4_456_448), // 68 * 65_536
+            target_kind: UnitKindClass::Vehicle,
+            target_under_construction: false,
+            veterancy_level: 0,
+            target_has_hazmat: false,
+            target_has_composite: false,
+            attacker_has_type_bonus: false,
+            cohesion_squad_active: false,
+            cohesion_iron_active: false,
+        };
+
+        let outcome = columns
+            .apply_damage(&arena, id0, &hit, &armor_table, &rules, 77)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(outcome.final_amount.to_raw(), 3_788_008);
+        assert_eq!(outcome.hp_before.to_raw(), 6_553_600);
+        assert_eq!(outcome.hp_after.to_raw(), 2_765_592);
+        assert_eq!(outcome.hp_lost.to_raw(), 3_788_008);
+        assert!(outcome.damage_callback);
+        assert!(!outcome.died);
+
+        let health = columns
+            .health(&arena, id0)
+            .ok_or_else(|| "missing health".to_string())?;
+        assert_eq!(health.current_hp().to_raw(), 2_765_592);
+        assert_eq!(health.last_damage_tick(), 77);
+        assert_eq!(health.damage_callback_count(), 1);
+        assert_eq!(columns.transform(&arena, id0), Some(&t0));
+        assert_eq!(columns.owner(&arena, id0), Some(1));
+        assert_eq!(columns.template_index(&arena, id0), Some(11));
+
+        // Stale handle and out-of-range handle fail closed with zero mutation.
+        let before = columns.to_snapshot();
+        assert_eq!(
+            columns.apply_damage(&arena, EntityId::new(0, 2), &hit, &armor_table, &rules, 78),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), before);
+        assert_eq!(
+            columns.apply_damage(&arena, EntityId::new(5, 1), &hit, &armor_table, &rules, 78),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), before);
+
+        // Despawned entity fails closed with zero mutation.
+        assert!(columns.despawn(&mut arena, id0));
+        let before_dead = columns.to_snapshot();
+        assert_eq!(
+            columns.apply_damage(&arena, id0, &hit, &armor_table, &rules, 79),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), before_dead);
+
+        // Desynchronized slot count fails closed with zero mutation.
+        let h1 = health_state(100, 100, ArmorId::ArmorDefault)?;
+        let id1 = columns
+            .spawn(&mut arena, t0, 0, 1, h1)
+            .map_err(|e| e.to_string())?;
+        let _extra = arena.alloc().map_err(|e| e.to_string())?;
+        assert_ne!(columns.slot_count(), arena.slot_count());
+        let before_desync = columns.to_snapshot();
+        assert_eq!(
+            columns.apply_damage(&arena, id1, &hit, &armor_table, &rules, 80),
+            Err(EntityColumnsError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(), before_desync);
         Ok(())
     }
 }

@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use lc_math::{CanonicalWriter, Fixed, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
-use crate::combat::DamageableState;
+use crate::combat::{DamageableState, default_armor_table, default_damage_rules};
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
 use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
@@ -12,6 +12,9 @@ use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
 use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
+use crate::projectile::{
+    CombatContext, DamageTargetMeta, ProjectileStore, ProjectileStoreSnapshot,
+};
 use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
 
 /// Integer player treasury. Money never goes negative and deposits saturate at u32::MAX.
@@ -50,7 +53,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 7;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 8;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -69,6 +72,7 @@ pub struct WorldSnapshot {
     pub motions: MotionColumnsSnapshot,
     pub physics: PhysicsColumnsSnapshot,
     pub weapons: WeaponColumnsSnapshot,
+    pub projectiles: ProjectileStoreSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -101,6 +105,7 @@ pub struct World {
     motions: MotionColumns,
     physics: PhysicsColumns,
     weapons: WeaponColumns,
+    projectiles: ProjectileStore,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -126,6 +131,7 @@ impl World {
             motions: MotionColumns::new(),
             physics: PhysicsColumns::new(),
             weapons: WeaponColumns::new(),
+            projectiles: ProjectileStore::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -202,6 +208,10 @@ impl World {
         &self.weapons
     }
 
+    pub fn projectiles(&self) -> &ProjectileStore {
+        &self.projectiles
+    }
+
     pub fn partition(&self) -> &PartitionGrid {
         &self.partition
     }
@@ -265,8 +275,23 @@ impl World {
             &mut self.partition,
         );
 
-        // Phase 8 (Weapons): tick active weapon slot cooldowns and clip reloads.
+        // Phase 8 (Weapons): tick active weapon slot cooldowns and advance dumb projectiles.
         let _ = self.weapons.tick_all_cooldowns(&self.entities);
+        let armor_table = default_armor_table();
+        let damage_rules = default_damage_rules();
+        let combat_ctx = CombatContext {
+            armor_table: &armor_table,
+            rules: &damage_rules,
+            tick: self.tick,
+        };
+        let _ = self.projectiles.advance_all(
+            &self.entities,
+            &mut self.components,
+            &self.partition,
+            &combat_ctx,
+            Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+        );
 
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
@@ -299,6 +324,7 @@ impl World {
             motions: self.motions.to_snapshot(&self.entities),
             physics: self.physics.to_snapshot(&self.entities),
             weapons: self.weapons.to_snapshot(&self.entities),
+            projectiles: self.projectiles.to_snapshot(),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -328,6 +354,8 @@ impl World {
             .map_err(|_| SnapshotError("invalid physics columns snapshot"))?;
         let weapons = WeaponColumns::from_snapshot(&entities, &snap.weapons)
             .map_err(|_| SnapshotError("invalid weapon columns snapshot"))?;
+        let projectiles = ProjectileStore::from_snapshot(&snap.projectiles)
+            .map_err(|_| SnapshotError("invalid projectile store snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -369,6 +397,7 @@ impl World {
             motions,
             physics,
             weapons,
+            projectiles,
             partition,
             path_grid,
             pathfinder,
@@ -384,6 +413,7 @@ impl World {
         self.motions.write_canonical(&self.entities, &mut w);
         self.physics.write_canonical(&self.entities, &mut w);
         self.weapons.write_canonical(&self.entities, &mut w);
+        self.projectiles.write_canonical(&mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

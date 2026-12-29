@@ -85,7 +85,7 @@ fn motion_slot_mut(snap: &mut MotionColumnsSnapshot) -> Result<&mut MotionSlotSn
 #[test]
 fn p2e_world_snapshot_and_hash_cover_motions() -> Result<(), String> {
     let empty_world = World::new(42, 2, 100);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 7);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
     let empty_snap = empty_world.to_snapshot();
     assert_eq!(
         empty_snap.motions,
@@ -217,6 +217,8 @@ fn p2e_world_hash_matches_manual_canonical_bytes_with_motion() -> Result<(), Str
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Weapon columns: 1 slot, absent.
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Projectile store: empty (next_id 1, len 0).
+    expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -244,7 +246,7 @@ fn p2e_world_hash_matches_manual_canonical_bytes_with_motion() -> Result<(), Str
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 235);
+    assert_eq!(expected.len(), 247);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)

@@ -119,7 +119,7 @@ fn scripted_commands_for_tick(tick: u64) -> Vec<SimCommand> {
 #[test]
 fn p2h_world_snapshot_and_hash_cover_weapons() -> Result<(), String> {
     let empty_world = World::new(42, 2, 100);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 7);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
     let empty_snap = empty_world.to_snapshot();
     assert_eq!(
         empty_snap.weapons,
@@ -397,6 +397,8 @@ fn p2h_world_hash_matches_manual_canonical_bytes_with_weapons() -> Result<(), St
     expected.extend_from_slice(&[0]); // reloading false
     expected.extend_from_slice(&[0]); // secondary absent
     expected.extend_from_slice(&[0]); // tertiary absent
+    // Projectile store: empty (next_id 1, len 0).
+    expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -424,7 +426,7 @@ fn p2h_world_hash_matches_manual_canonical_bytes_with_weapons() -> Result<(), St
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 231);
+    assert_eq!(expected.len(), 243);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)

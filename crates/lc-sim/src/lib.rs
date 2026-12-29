@@ -15,6 +15,7 @@ mod path_grid;
 mod path_ops;
 mod pathfinder;
 mod physics;
+mod projectile;
 mod weapon;
 mod world;
 
@@ -24,7 +25,8 @@ pub use clock::{
 pub use combat::{
     ArmorId, ArmorProfile, ArmorTable, BodyDamageState, COMBAT_SNAPSHOT_FORMAT_VERSION,
     COMBAT_STATE_HASH_SEED, CombatError, DamageInput, DamageOutcome, DamageRules, DamageType,
-    DamageableSnapshot, DamageableState, UnitKindClass, calc_damage_state, resolve_damage,
+    DamageableSnapshot, DamageableState, UnitKindClass, calc_damage_state, default_armor_table,
+    default_damage_rules, resolve_damage,
 };
 pub use components::{
     ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityColumns, EntityColumnsError,
@@ -76,6 +78,17 @@ pub use physics::{
     PHYSICS_VELOCITY_STOP_THRESHOLD, PHYSICS_VELOCITY_STOP_THRESHOLD_RAW, PhysicsColumns,
     PhysicsColumnsSnapshot, PhysicsConfig, PhysicsError, PhysicsSlotSnapshot, PhysicsState,
     integrate_physics,
+};
+pub use projectile::{
+    ActiveProjectile, ActiveProjectileSnapshot, AttackerModifiers, CombatContext, DamageHitRecord,
+    DamageTargetMeta, DeliveryReport, FireShotOutcome, FireShotParams, MAX_ACTIVE_PROJECTILES,
+    PROJECTILE_ARC_RATIO, PROJECTILE_ARC_RATIO_RAW, PROJECTILE_MIN_ARC_PEAK,
+    PROJECTILE_MIN_ARC_PEAK_RAW, PROJECTILE_STORE_SNAPSHOT_FORMAT_VERSION, ProjectileDetonation,
+    ProjectileEntityIdSnapshot, ProjectileError, ProjectileId, ProjectilePoint3Snapshot,
+    ProjectileSpawnParams, ProjectileStore, ProjectileStoreSnapshot, ProjectileTickReport,
+    SimPoint3, WeaponDeliveryParams, compute_projectile_arc_peak, compute_projectile_flight_ticks,
+    deliver_weapon_damage, fire_weapon_shot, is_within_splash_sphere_3d,
+    sample_projectile_position,
 };
 pub use weapon::{
     ProjectileKind, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WEAPON_PROFILE_COUNT, WEAPON_PROFILES,

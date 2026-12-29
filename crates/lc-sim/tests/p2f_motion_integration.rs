@@ -138,7 +138,7 @@ fn p2f_world_step_tick_phase_six_integrates_active_motions() -> Result<(), Strin
     snap.path_grid = path_grid.to_snapshot();
     snap.pathfinder = pathfinder.to_snapshot();
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 7);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 8);
     assert_eq!(world.to_snapshot(), snap);
 
     world.step_tick();
