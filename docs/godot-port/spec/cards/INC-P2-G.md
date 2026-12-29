@@ -142,7 +142,9 @@ Methods:
   (`self.mass > Fixed::ZERO` is an invariant enforced by all constructors.)
 - `pub fn apply_shock(&mut self, force_xy: FixedVec2, force_z: Fixed)`:
   - `let scale = Fixed::ONE - self.shock_resistance;`
-  - `self.apply_force(force_xy.scale(scale), force_z * scale);`
+  - Single-rounding exact `i128` impulse per axis (avoids double rounding and premature clamping of `force * scale` before dividing by `mass`): `dv_axis = clamp_i32(round_half_away(i128::from(force_axis.to_raw()) * i128::from(scale.to_raw()), i128::from(self.mass.to_raw())))`.
+  - `self.velocity_xy = self.velocity_xy + FixedVec2::new(dv_x, dv_y);`
+  - `self.velocity_z = self.velocity_z + dv_z;`
 
 ### `pub fn integrate_physics`
 
@@ -173,13 +175,18 @@ Exact algorithm:
      - `vel_xy = vel_xy - vel_xy.scale(physics.aero_friction);`
      - `vel_z = (vel_z - vel_z * physics.aero_friction) + PHYSICS_GRAVITY;`
    - Else (grounded, `altitude <= ground_z`):
-     - `let dir = FixedVec2::new(cos(yaw), sin(yaw));`
-     - `let fwd = vel_xy.dot(dir);`
-     - `let aniso_drag = dir.scale(fwd * (physics.forward_friction - physics.lateral_friction));`
-     - `let drag = vel_xy.scale(physics.lateral_friction) + aniso_drag;`
-     - `vel_xy = vel_xy - drag;`
+     - If `physics.forward_friction == physics.lateral_friction`:
+       - `vel_xy = vel_xy - vel_xy.scale(physics.lateral_friction);` (zero trig drift).
+     - Else (anisotropic ground friction via exact `i128` basis projection normalized by `dir_sq = cx*cx + sy*sy`, avoiding intermediate `Fixed` dot-product saturation and diagonal LUT non-unit-length amplification/sign reversal):
+       - `let cx = i128::from(cos(yaw).to_raw()); let sy = i128::from(sin(yaw).to_raw());`
+       - `let dir_sq = cx * cx + sy * sy;` (always `> 0` for all `u16` angles; fallback to `vel_xy` if `0`).
+       - `let keep_f = i128::from((Fixed::ONE - physics.forward_friction).to_raw()); let keep_l = i128::from((Fixed::ONE - physics.lateral_friction).to_raw());`
+       - `let fwd_num = vx * cx + vy * sy; let lat_num = -vx * sy + vy * cx;`
+       - `let den = dir_sq * i128::from(Fixed::SCALE);`
+       - `let next_vx = clamp_i32(round_half_away(fwd_num * keep_f * cx - lat_num * keep_l * sy, den));`
+       - `let next_vy = clamp_i32(round_half_away(fwd_num * keep_f * sy + lat_num * keep_l * cx, den));`
+       - `vel_xy = FixedVec2::new(Fixed::from_raw(next_vx), Fixed::from_raw(next_vy));`
      - `vel_z = vel_z + PHYSICS_GRAVITY;`
-   (Note: when `forward_friction == lateral_friction`, `physics.forward_friction - physics.lateral_friction == Fixed::ZERO`, so `aniso_drag` is exactly `(0, 0)` with zero trig drift.)
 5. Clamp tiny velocities to zero:
    - `vel_xy = FixedVec2::new(clamp_tiny_velocity(vel_xy.x), clamp_tiny_velocity(vel_xy.y));`
    - `vel_z = clamp_tiny_velocity(vel_z);`
