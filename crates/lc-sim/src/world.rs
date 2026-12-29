@@ -8,13 +8,17 @@ use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainState};
 use crate::combat::{DamageableState, UnitKindClass, default_armor_table, default_damage_rules};
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
+use crate::execution::{
+    AutoFireContext, NavContext, advance_auto_fire, apply_brain_path_results,
+    sync_brain_path_requests,
+};
 use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
 use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
 use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
 use crate::projectile::{
-    CombatContext, DamageTargetMeta, ProjectileStore, ProjectileStoreSnapshot,
+    AttackerModifiers, CombatContext, DamageTargetMeta, ProjectileStore, ProjectileStoreSnapshot,
 };
 use crate::turret::{TurretColumns, TurretColumnsSnapshot, TurretState};
 use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
@@ -283,10 +287,7 @@ impl World {
             }
         }
 
-        // Phase 5 (UnitAi): service pathfinding, advance unit brains, and advance turret tracking.
-        let _ = self
-            .pathfinder
-            .process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);
+        // Phase 5 (UnitAi): advance brains, sync/service/apply pathfinding, and advance turrets.
         let _ = self.brains.advance_all(
             &self.entities,
             &self.components,
@@ -295,6 +296,41 @@ impl World {
             &mut self.turrets,
             |_| UnitKindClass::Other,
         );
+        {
+            let nav_ctx = NavContext {
+                arena: &self.entities,
+                components: &self.components,
+                weapons: &self.weapons,
+                path_grid: &self.path_grid,
+            };
+            let _ = sync_brain_path_requests(
+                &nav_ctx,
+                &mut self.brains,
+                &mut self.motions,
+                &mut self.pathfinder,
+                |_| Fixed::ZERO,
+                |_| UnitKindClass::Other,
+            );
+        }
+        let _ = self
+            .pathfinder
+            .process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);
+        {
+            let nav_ctx = NavContext {
+                arena: &self.entities,
+                components: &self.components,
+                weapons: &self.weapons,
+                path_grid: &self.path_grid,
+            };
+            let _ = apply_brain_path_results(
+                &nav_ctx,
+                &mut self.brains,
+                &mut self.motions,
+                &mut self.pathfinder,
+                |_| Fixed::ZERO,
+                |_| UnitKindClass::Other,
+            );
+        }
         let _ = self.turrets.advance_all(&self.entities, &self.components);
 
         // Phase 6 (Movement): integrate active motion state and update transforms/partition cells.
@@ -308,7 +344,7 @@ impl World {
             &mut self.partition,
         );
 
-        // Phase 8 (Weapons): tick active weapon slot cooldowns and advance dumb projectiles.
+        // Phase 8 (Weapons): tick cooldowns, advance projectiles, and run automatic weapon firing.
         let _ = self.weapons.tick_all_cooldowns(&self.entities);
         let armor_table = default_armor_table();
         let damage_rules = default_damage_rules();
@@ -324,6 +360,23 @@ impl World {
             &combat_ctx,
             Fixed::ZERO,
             |_| DamageTargetMeta::default(),
+        );
+        let auto_fire_ctx = AutoFireContext {
+            arena: &self.entities,
+            brains: &self.brains,
+            turrets: &self.turrets,
+            partition: &self.partition,
+            combat: &combat_ctx,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        let _ = advance_auto_fire(
+            &auto_fire_ctx,
+            &mut self.components,
+            &mut self.weapons,
+            &mut self.projectiles,
+            |_| Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+            |_| AttackerModifiers::default(),
         );
 
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.

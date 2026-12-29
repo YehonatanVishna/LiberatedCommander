@@ -9,6 +9,7 @@ mod clock;
 mod combat;
 mod components;
 mod entity;
+mod execution;
 mod locomotor;
 mod motion;
 mod partition;
@@ -45,6 +46,11 @@ pub use entity::{
     ArenaError, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot, EntityId,
     EntitySlotSnapshot, MAX_ENTITY_SLOTS,
 };
+pub use execution::{
+    AutoFireContext, AutoFireShotRecord, AutoFireTickReport, ExecutionError, NavContext,
+    NavigationApplyReport, NavigationSyncReport, advance_auto_fire, apply_brain_path_results,
+    sync_brain_path_requests,
+};
 pub use locomotor::{
     GroupMovementPriority, LOCOMOTOR_PROFILE_COUNT, LOCOMOTOR_PROFILES, LocomotorAppearance,
     LocomotorKind, LocomotorProfile, LocomotorSurface, ZAxisBehavior,
@@ -61,9 +67,9 @@ pub use partition::{
 };
 pub use path_grid::{
     MAX_PATH_GRID_CELLS, MAX_PATH_GRID_DIMENSION, MAX_WORLD_PATH_CELL, MIN_WORLD_PATH_CELL,
-    PATH_GRID_SNAPSHOT_FORMAT_VERSION, PATHFIND_CELL_SIZE, PATHFIND_CELL_SIZE_RAW, PathCell,
-    PathGrid, PathGridError, PathGridSnapshot, PathTerrain, ZONE_BLOCK_SIZE, path_cell_of,
-    zone_block_of,
+    PATH_GRID_SNAPSHOT_FORMAT_VERSION, PATHFIND_CELL_SIZE, PATHFIND_CELL_SIZE_RAW,
+    PATHFIND_HALF_CELL_RAW, PathCell, PathGrid, PathGridError, PathGridSnapshot, PathTerrain,
+    ZONE_BLOCK_SIZE, path_cell_center, path_cell_of, zone_block_of,
 };
 pub use path_ops::{
     MAX_ADJUSTMENT_CELL_COUNT, MAX_FORMATION_UNITS, MAX_TIGHTEN_LOOKAHEAD, MAX_TIGHTEN_PATH_LEN,

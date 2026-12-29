@@ -13,6 +13,8 @@ const PATH_GRID_STATE_FINGERPRINT_SEED: u64 = 0x4C43_2026_0001_0003;
 /// 10 world units in fixed-point raw: 10 * 65_536 = 655_360.
 pub const PATHFIND_CELL_SIZE_RAW: i32 = 10 * Fixed::SCALE;
 pub const PATHFIND_CELL_SIZE: Fixed = Fixed::from_raw(PATHFIND_CELL_SIZE_RAW);
+/// Half a pathfinding cell in fixed-point raw: 5 * 65_536 = 327_680.
+pub const PATHFIND_HALF_CELL_RAW: i32 = PATHFIND_CELL_SIZE_RAW / 2;
 /// Exact representable floor cell bounds for any fixed-point `i32` coordinate:
 /// floor(i32::MIN / 655_360) = -3277, floor(i32::MAX / 655_360) = 3276.
 pub const MIN_WORLD_PATH_CELL: i32 = -3_277;
@@ -49,6 +51,25 @@ pub fn path_cell_of(position: FixedVec2) -> PathCell {
         x: clamped_coordinate(qx),
         y: clamped_coordinate(qy),
     }
+}
+
+pub fn path_cell_center(cell: PathCell) -> FixedVec2 {
+    let cell_size = i64::from(PATHFIND_CELL_SIZE_RAW);
+    let half = i64::from(PATHFIND_HALF_CELL_RAW);
+    let min_raw = i64::from(i32::MIN);
+    let max_raw = i64::from(i32::MAX);
+    let x_raw = i64::from(cell.x)
+        .saturating_mul(cell_size)
+        .saturating_add(half)
+        .clamp(min_raw, max_raw);
+    let y_raw = i64::from(cell.y)
+        .saturating_mul(cell_size)
+        .saturating_add(half)
+        .clamp(min_raw, max_raw);
+    FixedVec2::new(
+        Fixed::from_raw(i32::try_from(x_raw).unwrap_or(0)),
+        Fixed::from_raw(i32::try_from(y_raw).unwrap_or(0)),
+    )
 }
 
 pub fn zone_block_of(cell: PathCell) -> PathCell {
@@ -1093,5 +1114,45 @@ mod tests {
         let restored_base = PathGrid::from_snapshot(&base).map_err(|e| e.to_string())?;
         assert_eq!(restored_base.to_snapshot(), base);
         Ok(())
+    }
+
+    #[test]
+    fn path_cell_center_roundtrips_world_bounds_and_clamps() {
+        assert_eq!(PATHFIND_HALF_CELL_RAW, 327_680);
+
+        let origin = path_cell_center(cell(0, 0));
+        assert_eq!(origin.x.to_raw(), 327_680);
+        assert_eq!(origin.y.to_raw(), 327_680);
+        assert_eq!(path_cell_of(origin), cell(0, 0));
+
+        let neg = path_cell_center(cell(-1, -1));
+        assert_eq!(neg.x.to_raw(), -327_680);
+        assert_eq!(neg.y.to_raw(), -327_680);
+        assert_eq!(path_cell_of(neg), cell(-1, -1));
+
+        let min_cell = cell(MIN_WORLD_PATH_CELL, MIN_WORLD_PATH_CELL);
+        let min_center = path_cell_center(min_cell);
+        assert_eq!(min_center.x.to_raw(), -2_147_287_040);
+        assert_eq!(min_center.y.to_raw(), -2_147_287_040);
+        assert_eq!(path_cell_of(min_center), min_cell);
+
+        let max_cell = cell(MAX_WORLD_PATH_CELL, MAX_WORLD_PATH_CELL);
+        let max_center = path_cell_center(max_cell);
+        assert_eq!(max_center.x.to_raw(), 2_147_287_040);
+        assert_eq!(max_center.y.to_raw(), 2_147_287_040);
+        assert_eq!(path_cell_of(max_center), max_cell);
+
+        for coord in MIN_WORLD_PATH_CELL..=MAX_WORLD_PATH_CELL {
+            let c = cell(coord, coord);
+            assert_eq!(path_cell_of(path_cell_center(c)), c, "coord={coord}");
+        }
+
+        let clamped_near = path_cell_center(cell(MIN_WORLD_PATH_CELL - 1, MAX_WORLD_PATH_CELL + 1));
+        assert_eq!(clamped_near.x.to_raw(), i32::MIN);
+        assert_eq!(clamped_near.y.to_raw(), i32::MAX);
+
+        let clamped_extreme = path_cell_center(cell(i32::MIN, i32::MAX));
+        assert_eq!(clamped_extreme.x.to_raw(), i32::MIN);
+        assert_eq!(clamped_extreme.y.to_raw(), i32::MAX);
     }
 }

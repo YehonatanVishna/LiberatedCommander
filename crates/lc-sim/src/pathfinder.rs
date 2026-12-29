@@ -1146,6 +1146,39 @@ impl Pathfinder {
         self.results.remove(&unit_id)
     }
 
+    pub fn is_grid_compatible(&self, grid: &PathGrid) -> bool {
+        self.preflight_grid(grid).is_ok()
+    }
+
+    pub fn pending_request(&self, unit_id: EntityId) -> Option<&PathRequest> {
+        self.active
+            .as_ref()
+            .map(|active| &active.request)
+            .filter(|request| request.unit_id == unit_id)
+            .or_else(|| self.queue.iter().find(|request| request.unit_id == unit_id))
+    }
+
+    pub fn cancel(&mut self, unit_id: EntityId) -> bool {
+        let mut removed = false;
+        if self
+            .active
+            .as_ref()
+            .is_some_and(|active| active.request.unit_id == unit_id)
+        {
+            self.active = None;
+            removed = true;
+        }
+        let prev_len = self.queue.len();
+        self.queue.retain(|request| request.unit_id != unit_id);
+        if self.queue.len() != prev_len {
+            removed = true;
+        }
+        if self.results.remove(&unit_id).is_some() {
+            removed = true;
+        }
+        removed
+    }
+
     fn preflight_grid(&self, grid: &PathGrid) -> Result<(), PathfinderError> {
         if self.active.as_ref().is_some_and(|active| {
             active.grid_width != grid.width()
@@ -3964,6 +3997,90 @@ mod tests {
         assert!(broken_result.path.is_empty());
         assert_eq!(broken_result.expansions, 0);
         assert!(result_outcome_consistent(&broken_result, 2));
+        Ok(())
+    }
+
+    #[test]
+    fn pathfinder_pending_request_and_grid_compatibility() -> Result<(), String> {
+        let mut grid = walled_six_by_six()?;
+        let mut pf = Pathfinder::new();
+        assert!(pf.is_grid_compatible(&grid));
+
+        let r0 = request(0, 1, 0, 0, 5, 0);
+        let r1 = request(1, 1, 0, 1, 5, 1);
+        let r2 = request(2, 1, 0, 2, 0, 2);
+        enqueue_ok(&mut pf, &grid, r0.clone())?;
+        enqueue_ok(&mut pf, &grid, r1.clone())?;
+        enqueue_ok(&mut pf, &grid, r2.clone())?;
+        assert_eq!(pf.pending_request(EntityId::new(0, 1)), Some(&r0));
+        assert_eq!(pf.pending_request(EntityId::new(1, 1)), Some(&r1));
+        assert_eq!(pf.pending_request(EntityId::new(9, 1)), None);
+
+        // Process 1 expansion so r0 becomes active while r1 remains queued.
+        let used = process_ok(&mut pf, &mut grid, 1)?;
+        assert_eq!(used, 1);
+        assert_eq!(pf.active_request(), Some(&r0));
+        assert_eq!(pf.pending_request(EntityId::new(0, 1)), Some(&r0));
+        assert_eq!(pf.pending_request(EntityId::new(1, 1)), Some(&r1));
+
+        // Same dimensions and terrain remain compatible; mismatched dims or terrain do not.
+        assert!(pf.is_grid_compatible(&grid));
+        let smaller = all_clear(4, 4)?;
+        assert!(!pf.is_grid_compatible(&smaller));
+        let diff_terrain = all_clear(6, 6)?;
+        assert!(!pf.is_grid_compatible(&diff_terrain));
+
+        // Drain r0, r1, r2 so r2 is results-only: pending_request must return None.
+        let _ = process_ok(&mut pf, &mut grid, MAX_EXPANSIONS_PER_TICK)?;
+        assert!(pf.result(EntityId::new(2, 1)).is_some());
+        assert_eq!(pf.pending_request(EntityId::new(2, 1)), None);
+        assert_eq!(pf.pending_request(EntityId::new(0, 1)), None);
+        assert_eq!(pf.pending_request(EntityId::new(1, 1)), None);
+        Ok(())
+    }
+
+    #[test]
+    fn pathfinder_cancel_removes_active_queued_and_result() -> Result<(), String> {
+        let mut grid = walled_six_by_six()?;
+        let mut pf = Pathfinder::new();
+        let id_res = EntityId::new(0, 1);
+        let id_act = EntityId::new(1, 1);
+        let id_que = EntityId::new(2, 1);
+        let id_keep = EntityId::new(3, 1);
+
+        let r_res = request(0, 1, 0, 0, 0, 0);
+        let r_act = request(1, 1, 0, 0, 5, 0);
+        let r_que = request(2, 1, 0, 1, 5, 1);
+        let r_keep = request(3, 1, 0, 2, 5, 2);
+        enqueue_ok(&mut pf, &grid, r_res)?;
+        enqueue_ok(&mut pf, &grid, r_act.clone())?;
+        enqueue_ok(&mut pf, &grid, r_que)?;
+        enqueue_ok(&mut pf, &grid, r_keep.clone())?;
+
+        // 1 expansion resolves r_res immediately into results and leaves r_act active.
+        assert_eq!(process_ok(&mut pf, &mut grid, 1)?, 1);
+        assert!(pf.result(id_res).is_some());
+        assert_eq!(pf.active_request(), Some(&r_act));
+        assert_eq!(pf.pending_len(), 2);
+
+        assert!(!pf.cancel(EntityId::new(99, 1)));
+        assert!(pf.cancel(id_act));
+        assert!(!pf.cancel(id_act));
+        assert_eq!(pf.active_request(), None);
+
+        assert!(pf.cancel(id_que));
+        assert!(!pf.cancel(id_que));
+        assert_eq!(pf.pending_len(), 1);
+        assert_eq!(pf.pending_request(id_keep), Some(&r_keep));
+
+        assert!(pf.cancel(id_res));
+        assert!(!pf.cancel(id_res));
+        assert_eq!(pf.result_count(), 0);
+
+        let snap = pf.to_snapshot();
+        let restored = Pathfinder::from_snapshot(&grid, &snap).map_err(|e| e.to_string())?;
+        assert_eq!(canonical_bytes(&restored), canonical_bytes(&pf));
+        assert_eq!(restored.pending_request(id_keep), Some(&r_keep));
         Ok(())
     }
 }

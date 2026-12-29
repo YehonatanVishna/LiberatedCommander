@@ -21,6 +21,7 @@ pub enum MotionError {
     Desynchronized,
     InvalidEntity,
     AlreadyAttached,
+    NotAttached,
     TooManyWaypoints,
     InvalidSpeed,
     InvalidSnapshot,
@@ -32,6 +33,7 @@ impl std::fmt::Display for MotionError {
             Self::Desynchronized => write!(f, "motion columns are out of sync with world state"),
             Self::InvalidEntity => write!(f, "motion entity is not alive"),
             Self::AlreadyAttached => write!(f, "motion component already attached"),
+            Self::NotAttached => write!(f, "motion entity has no attached motion state"),
             Self::TooManyWaypoints => write!(f, "motion waypoint count exceeds maximum"),
             Self::InvalidSpeed => write!(f, "motion speed out of range"),
             Self::InvalidSnapshot => write!(f, "invalid motion columns snapshot"),
@@ -90,6 +92,18 @@ impl MotionState {
 
     pub fn waypoints(&self) -> &[FixedVec2] {
         &self.waypoints
+    }
+
+    pub fn set_waypoints(&mut self, waypoints: Vec<FixedVec2>) -> Result<(), MotionError> {
+        if waypoints.len() > MAX_MOTION_WAYPOINTS {
+            return Err(MotionError::TooManyWaypoints);
+        }
+        self.waypoints = waypoints;
+        Ok(())
+    }
+
+    pub fn clear_waypoints(&mut self) {
+        self.waypoints.clear();
     }
 }
 
@@ -259,6 +273,49 @@ impl MotionColumns {
         match self.slots.get(slot_idx) {
             Some(Some(entry)) if entry.owner == id => Some(&entry.state),
             _ => None,
+        }
+    }
+
+    pub fn set_waypoints(
+        &mut self,
+        arena: &EntityArena,
+        id: EntityId,
+        waypoints: Vec<FixedVec2>,
+    ) -> Result<(), MotionError> {
+        if waypoints.len() > MAX_MOTION_WAYPOINTS {
+            return Err(MotionError::TooManyWaypoints);
+        }
+        if self.slots.len() > arena.slot_count() {
+            return Err(MotionError::Desynchronized);
+        }
+        if !arena.is_alive(id) {
+            return Err(MotionError::InvalidEntity);
+        }
+        let slot_idx = usize::try_from(id.slot()).map_err(|_| MotionError::InvalidEntity)?;
+        match self.slots.get_mut(slot_idx) {
+            Some(Some(entry)) if entry.owner == id => entry.state.set_waypoints(waypoints),
+            _ => Err(MotionError::NotAttached),
+        }
+    }
+
+    pub fn clear_waypoints(
+        &mut self,
+        arena: &EntityArena,
+        id: EntityId,
+    ) -> Result<(), MotionError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(MotionError::Desynchronized);
+        }
+        if !arena.is_alive(id) {
+            return Err(MotionError::InvalidEntity);
+        }
+        let slot_idx = usize::try_from(id.slot()).map_err(|_| MotionError::InvalidEntity)?;
+        match self.slots.get_mut(slot_idx) {
+            Some(Some(entry)) if entry.owner == id => {
+                entry.state.clear_waypoints();
+                Ok(())
+            }
+            _ => Err(MotionError::NotAttached),
         }
     }
 
@@ -1760,6 +1817,152 @@ mod tests {
             partition.insert(reused, zero).map_err(|e| e.to_string())?;
             assert_preflight_rejected(&arena, &mut columns, &mut motions, &mut partition)?;
         }
+        Ok(())
+    }
+
+    #[test]
+    fn motion_state_set_and_clear_waypoints_enforces_cap() -> Result<(), String> {
+        let mut state = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::from_raw(12_345),
+            vec![wp(10, 20)],
+        )?;
+        let replacement = vec![wp(100, 200), wp(300, 400)];
+        state
+            .set_waypoints(replacement.clone())
+            .map_err(|e| e.to_string())?;
+        assert_eq!(state.locomotor(), LocomotorKind::Tank);
+        assert_eq!(state.current_speed().to_raw(), 12_345);
+        assert_eq!(state.waypoints(), replacement.as_slice());
+
+        let before = state.clone();
+        assert_eq!(
+            state.set_waypoints(vec![wp(1, 2); MAX_MOTION_WAYPOINTS + 1]),
+            Err(MotionError::TooManyWaypoints)
+        );
+        assert_eq!(state, before);
+
+        let at_cap = vec![wp(7, 8); MAX_MOTION_WAYPOINTS];
+        state
+            .set_waypoints(at_cap.clone())
+            .map_err(|e| e.to_string())?;
+        assert_eq!(state.waypoints().len(), MAX_MOTION_WAYPOINTS);
+        assert_eq!(state.locomotor(), LocomotorKind::Tank);
+        assert_eq!(state.current_speed().to_raw(), 12_345);
+
+        state.clear_waypoints();
+        assert!(state.waypoints().is_empty());
+        assert_eq!(state.locomotor(), LocomotorKind::Tank);
+        assert_eq!(state.current_speed().to_raw(), 12_345);
+        Ok(())
+    }
+
+    #[test]
+    fn motion_columns_set_and_clear_waypoints_guards() -> Result<(), String> {
+        assert_eq!(
+            MotionError::NotAttached.to_string(),
+            "motion entity has no attached motion state"
+        );
+
+        let mut arena = EntityArena::new();
+        let id0 = alloc_ok(&mut arena)?;
+        let id1 = alloc_ok(&mut arena)?;
+        let id2 = alloc_ok(&mut arena)?;
+        assert!(arena.free(id2));
+        let id2_new = alloc_ok(&mut arena)?;
+        assert_eq!(id2_new, EntityId::new(2, 2));
+
+        let mut columns = MotionColumns::new();
+        let s0 = motion_with_speed(LocomotorKind::Tank, Fixed::from_raw(5_000), vec![wp(1, 2)])?;
+        columns.attach(&arena, id0, s0).map_err(|e| e.to_string())?;
+        // Insert a stale generation-1 entry at slot 2 while id2_new (gen 2) owns the slot.
+        columns.slots[2] = Some(MotionSlot {
+            owner: id2,
+            state: motion_with_speed(LocomotorKind::Wheeled, Fixed::ZERO, vec![wp(9, 9)])?,
+        });
+
+        let snap_before = columns.to_snapshot(&arena);
+        let bytes_before = canonical_bytes(&columns, &arena);
+
+        // Over-cap rejection is mutation-free.
+        assert_eq!(
+            columns.set_waypoints(&arena, id0, vec![wp(0, 0); MAX_MOTION_WAYPOINTS + 1]),
+            Err(MotionError::TooManyWaypoints)
+        );
+        assert_eq!(columns.to_snapshot(&arena), snap_before);
+        assert_eq!(canonical_bytes(&columns, &arena), bytes_before);
+
+        // Dead/unknown entity rejected.
+        assert_eq!(
+            columns.set_waypoints(&arena, id2, vec![wp(3, 4)]),
+            Err(MotionError::InvalidEntity)
+        );
+        assert_eq!(
+            columns.clear_waypoints(&arena, id2),
+            Err(MotionError::InvalidEntity)
+        );
+        assert_eq!(
+            columns.set_waypoints(&arena, EntityId::new(99, 1), vec![wp(3, 4)]),
+            Err(MotionError::InvalidEntity)
+        );
+
+        // Alive entity with no attached state rejected.
+        assert_eq!(
+            columns.set_waypoints(&arena, id1, vec![wp(3, 4)]),
+            Err(MotionError::NotAttached)
+        );
+        assert_eq!(
+            columns.clear_waypoints(&arena, id1),
+            Err(MotionError::NotAttached)
+        );
+
+        // Alive entity whose slot holds a stale different-generation entry rejected.
+        assert_eq!(
+            columns.set_waypoints(&arena, id2_new, vec![wp(3, 4)]),
+            Err(MotionError::NotAttached)
+        );
+        assert_eq!(
+            columns.clear_waypoints(&arena, id2_new),
+            Err(MotionError::NotAttached)
+        );
+        assert_eq!(columns.to_snapshot(&arena), snap_before);
+        assert_eq!(canonical_bytes(&columns, &arena), bytes_before);
+
+        // Desynchronized columns (slots.len() > arena.slot_count()) rejected mutation-free.
+        columns.slots.push(None);
+        let desync_snap = columns.to_snapshot(&arena);
+        let desync_bytes = canonical_bytes(&columns, &arena);
+        assert_eq!(
+            columns.set_waypoints(&arena, id0, vec![wp(3, 4)]),
+            Err(MotionError::Desynchronized)
+        );
+        assert_eq!(
+            columns.clear_waypoints(&arena, id0),
+            Err(MotionError::Desynchronized)
+        );
+        assert_eq!(columns.to_snapshot(&arena), desync_snap);
+        assert_eq!(canonical_bytes(&columns, &arena), desync_bytes);
+        columns.slots.pop();
+
+        // Valid set and clear preserve locomotor, speed, and slot_count.
+        let slot_count_before = columns.slot_count();
+        columns
+            .set_waypoints(&arena, id0, vec![wp(55, 66), wp(77, 88)])
+            .map_err(|e| e.to_string())?;
+        assert_eq!(columns.slot_count(), slot_count_before);
+        let updated = motion_of(&columns, &arena, id0)?;
+        assert_eq!(updated.locomotor(), LocomotorKind::Tank);
+        assert_eq!(updated.current_speed().to_raw(), 5_000);
+        assert_eq!(updated.waypoints(), [wp(55, 66), wp(77, 88)].as_slice());
+
+        columns
+            .clear_waypoints(&arena, id0)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(columns.slot_count(), slot_count_before);
+        let cleared = motion_of(&columns, &arena, id0)?;
+        assert_eq!(cleared.locomotor(), LocomotorKind::Tank);
+        assert_eq!(cleared.current_speed().to_raw(), 5_000);
+        assert!(cleared.waypoints().is_empty());
         Ok(())
     }
 }
