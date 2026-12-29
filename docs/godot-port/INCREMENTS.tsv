@@ -21,3 +21,4 @@ INC-P2-E	2	Seven locomotor profiles and generation-owned motion state columns	38
 INC-P2-F	2	Deterministic motion integrator and World phase-6 movement wiring	57dc0133b26bb5296d2f42f4367de81cd33100ed	166	10	146	0	84305	1	0	2	0	landed
 INC-P2-G	2	Deterministic fixed-point physics, knockback impulses, and World phase-6 wiring	37e58dbd4b2aa822d39a96578720ac594267aa2f	702	10	156	0	84305	3	6	0	0	landed
 INC-P2-H	2	35-weapon catalog, range/domain helpers, weapon slots, and World phase-8 cooldowns	147d8d6585d440319243cfeff5e5e4b95b3476d6	1184	10	166	0	84305	2	4	2	0	landed
+INC-P2-I	2	Combat damage delivery, dumb projectiles, 3D AoE splash, and World phase-8 resolution	7ae443a0150d2ef8502fd2cfc2e5f19784e9a122	1078	12	178	0	84305	1	0	0	0	landed
