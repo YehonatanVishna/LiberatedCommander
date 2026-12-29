@@ -3,10 +3,10 @@
 
 use lc_math::{Angle, Fixed, FixedVec2, LogicRng, xxhash64};
 use lc_sim::{
-    ArmorId, DamageableState, ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns,
-    EntityColumnsSnapshot, EntityId, EntityTransform, LocomotorKind,
-    MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns, MotionColumnsSnapshot,
-    MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
+    ArmorId, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION, BrainColumnsSnapshot, DamageableState,
+    ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns, EntityColumnsSnapshot,
+    EntityId, EntityTransform, LocomotorKind, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    MotionColumns, MotionColumnsSnapshot, MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
     PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid, PhysicsColumnsSnapshot,
     SNAPSHOT_FORMAT_VERSION, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TurretColumnsSnapshot,
     WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World, WorldSnapshot,
@@ -32,6 +32,10 @@ fn apply_motion_entity(
     };
     snap.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.brains = BrainColumnsSnapshot {
+        format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
     };
     snap.partition = grid.to_snapshot();
@@ -89,7 +93,7 @@ fn motion_slot_mut(snap: &mut MotionColumnsSnapshot) -> Result<&mut MotionSlotSn
 #[test]
 fn p2e_world_snapshot_and_hash_cover_motions() -> Result<(), String> {
     let empty_world = World::new(42, 2, 100);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 10);
     let empty_snap = empty_world.to_snapshot();
     assert_eq!(
         empty_snap.motions,
@@ -225,6 +229,8 @@ fn p2e_world_hash_matches_manual_canonical_bytes_with_motion() -> Result<(), Str
     expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Turret columns: 1 slot, absent.
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Brain columns: 1 slot, absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -252,7 +258,7 @@ fn p2e_world_hash_matches_manual_canonical_bytes_with_motion() -> Result<(), Str
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 252);
+    assert_eq!(expected.len(), 257);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -408,6 +414,10 @@ fn p2e_world_snapshot_validation_rejects_motion_inconsistency() -> Result<(), St
     };
     stale_world.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    stale_world.brains = BrainColumnsSnapshot {
+        format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
     let restored_dead = World::from_snapshot(&stale_world).map_err(|e| e.to_string())?;

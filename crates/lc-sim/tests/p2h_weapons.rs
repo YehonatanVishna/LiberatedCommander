@@ -3,10 +3,11 @@
 
 use lc_math::{Angle, Fixed, FixedVec2, LogicRng, xxhash64};
 use lc_sim::{
-    ArmorId, DamageableState, ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns,
-    EntityColumnsSnapshot, EntityId, EntityTransform, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
-    MotionColumns, MotionColumnsSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid,
-    PhysicsColumns, PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand,
+    ArmorId, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION, BrainColumnsSnapshot, DamageableState,
+    ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns, EntityColumnsSnapshot,
+    EntityId, EntityTransform, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns,
+    MotionColumnsSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid, PhysicsColumns,
+    PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION, SimCommand,
     TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TurretColumnsSnapshot,
     WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumns, WeaponColumnsSnapshot,
     WeaponEntitySlotSnapshot, WeaponKind, WeaponSetState, WeaponSlotIndex, WeaponSlotState,
@@ -51,6 +52,10 @@ fn apply_weapon_world(
     snap.weapons = weapons.to_snapshot(arena);
     snap.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.brains = BrainColumnsSnapshot {
+        format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
     };
     snap.partition = grid.to_snapshot();
@@ -124,7 +129,7 @@ fn scripted_commands_for_tick(tick: u64) -> Vec<SimCommand> {
 #[test]
 fn p2h_world_snapshot_and_hash_cover_weapons() -> Result<(), String> {
     let empty_world = World::new(42, 2, 100);
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 10);
     let empty_snap = empty_world.to_snapshot();
     assert_eq!(
         empty_snap.weapons,
@@ -406,6 +411,8 @@ fn p2h_world_hash_matches_manual_canonical_bytes_with_weapons() -> Result<(), St
     expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Turret columns: 1 slot, absent.
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Brain columns: 1 slot, absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -433,7 +440,7 @@ fn p2h_world_hash_matches_manual_canonical_bytes_with_weapons() -> Result<(), St
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 248);
+    assert_eq!(expected.len(), 253);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -578,6 +585,10 @@ fn p2h_world_snapshot_validation_rejects_weapon_inconsistency() -> Result<(), St
     stale_world.partition = PartitionGrid::new().to_snapshot();
     stale_world.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    stale_world.brains = BrainColumnsSnapshot {
+        format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
     stale_world.weapons = WeaponColumnsSnapshot {

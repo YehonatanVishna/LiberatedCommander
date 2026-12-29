@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 use lc_math::{CanonicalWriter, Fixed, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
-use crate::combat::{DamageableState, default_armor_table, default_damage_rules};
+use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainState};
+use crate::combat::{DamageableState, UnitKindClass, default_armor_table, default_damage_rules};
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
 use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
@@ -54,7 +55,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 9;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 10;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -75,6 +76,7 @@ pub struct WorldSnapshot {
     pub weapons: WeaponColumnsSnapshot,
     pub projectiles: ProjectileStoreSnapshot,
     pub turrets: TurretColumnsSnapshot,
+    pub brains: BrainColumnsSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -109,6 +111,7 @@ pub struct World {
     weapons: WeaponColumns,
     projectiles: ProjectileStore,
     turrets: TurretColumns,
+    brains: BrainColumns,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -136,6 +139,7 @@ impl World {
             weapons: WeaponColumns::new(),
             projectiles: ProjectileStore::new(),
             turrets: TurretColumns::new(),
+            brains: BrainColumns::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -224,6 +228,14 @@ impl World {
         &self.turrets
     }
 
+    pub fn entity_brain(&self, id: EntityId) -> Option<&BrainState> {
+        self.brains.get(&self.entities, id)
+    }
+
+    pub fn brains(&self) -> &BrainColumns {
+        &self.brains
+    }
+
     pub fn partition(&self) -> &PartitionGrid {
         &self.partition
     }
@@ -271,10 +283,18 @@ impl World {
             }
         }
 
-        // Phase 5 (UnitAi): service budgeted pathfinding requests and advance turret tracking.
+        // Phase 5 (UnitAi): service pathfinding, advance unit brains, and advance turret tracking.
         let _ = self
             .pathfinder
             .process_tick(&mut self.path_grid, MAX_EXPANSIONS_PER_TICK);
+        let _ = self.brains.advance_all(
+            &self.entities,
+            &self.components,
+            &self.partition,
+            &self.weapons,
+            &mut self.turrets,
+            |_| UnitKindClass::Other,
+        );
         let _ = self.turrets.advance_all(&self.entities, &self.components);
 
         // Phase 6 (Movement): integrate active motion state and update transforms/partition cells.
@@ -339,6 +359,7 @@ impl World {
             weapons: self.weapons.to_snapshot(&self.entities),
             projectiles: self.projectiles.to_snapshot(),
             turrets: self.turrets.to_snapshot(&self.entities),
+            brains: self.brains.to_snapshot(&self.entities),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -372,6 +393,8 @@ impl World {
             .map_err(|_| SnapshotError("invalid projectile store snapshot"))?;
         let turrets = TurretColumns::from_snapshot(&entities, &snap.turrets)
             .map_err(|_| SnapshotError("invalid turret columns snapshot"))?;
+        let brains = BrainColumns::from_snapshot(&entities, &snap.brains)
+            .map_err(|_| SnapshotError("invalid brain columns snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -415,6 +438,7 @@ impl World {
             weapons,
             projectiles,
             turrets,
+            brains,
             partition,
             path_grid,
             pathfinder,
@@ -432,6 +456,7 @@ impl World {
         self.weapons.write_canonical(&self.entities, &mut w);
         self.projectiles.write_canonical(&mut w);
         self.turrets.write_canonical(&self.entities, &mut w);
+        self.brains.write_canonical(&self.entities, &mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

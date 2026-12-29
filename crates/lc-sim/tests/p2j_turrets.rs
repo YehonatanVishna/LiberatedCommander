@@ -3,7 +3,8 @@
 
 use lc_math::{Angle, Fixed, FixedVec2, LogicRng, xxhash64};
 use lc_sim::{
-    ArmorId, DamageInput, DamageType, DamageableState, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION,
+    ArmorId, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION, BrainColumns, BrainColumnsSnapshot,
+    DamageInput, DamageType, DamageableState, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION,
     ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot, EntityColumns,
     EntityColumnsSnapshot, EntityId, EntitySlotSnapshot, EntityTransform, MAX_ENTITY_SLOTS,
     MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns, MotionColumnsSnapshot,
@@ -135,6 +136,7 @@ fn build_aiming_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityId; 3
     snap.weapons = WeaponColumns::new().to_snapshot(&arena);
     snap.projectiles = ProjectileStore::new().to_snapshot();
     snap.turrets = turrets.to_snapshot(&arena);
+    snap.brains = BrainColumns::new().to_snapshot(&arena);
     snap.partition = partition.to_snapshot();
     Ok((snap, [shooter, target, dead_owner]))
 }
@@ -143,8 +145,8 @@ fn build_aiming_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityId; 3
 fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), String> {
     let base = World::new(42, 2, 100);
     let base_snap = base.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 9);
-    assert_eq!(base_snap.format_version, 9);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 10);
+    assert_eq!(base_snap.format_version, 10);
     assert_eq!(
         base_snap.turrets.format_version,
         TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -162,6 +164,7 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty weapons
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty projectiles
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty turrets
+    expected_empty.extend_from_slice(&[0_u8; 4]); // empty brains
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty partition
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty path_grid
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty pathfinder
@@ -174,7 +177,7 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // pending commands
     expected_empty.extend_from_slice(&[0_u8; 8]); // applied
     expected_empty.extend_from_slice(&[0_u8; 8]); // rejected
-    assert_eq!(expected_empty.len(), 142);
+    assert_eq!(expected_empty.len(), 146);
     assert_eq!(
         base.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected_empty)
@@ -207,6 +210,7 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     snap.weapons = WeaponColumns::new().to_snapshot(&arena);
     snap.projectiles = ProjectileStore::new().to_snapshot();
     snap.turrets = turrets.to_snapshot(&arena);
+    snap.brains = BrainColumns::new().to_snapshot(&arena);
     snap.partition = partition.to_snapshot();
     let world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
 
@@ -247,6 +251,8 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected.extend_from_slice(&1_000_i32.to_le_bytes());
     expected.extend_from_slice(&1_000_i32.to_le_bytes());
     expected.extend_from_slice(&0_i32.to_le_bytes());
+    // Brains: len 1 + absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Partition + empty path_grid/pathfinder + scalars.
     expected.extend_from_slice(&[
         1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
@@ -262,7 +268,7 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 277);
+    assert_eq!(expected.len(), 282);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -479,6 +485,10 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     };
     gen_snap.projectiles = ProjectileStore::new().to_snapshot();
     gen_snap.partition = PartitionGrid::new().to_snapshot();
+    gen_snap.brains = BrainColumnsSnapshot {
+        format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
     gen_snap.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![Some(TurretSlotSnapshot {
@@ -652,6 +662,10 @@ fn world_turrets_snapshot_validation_matrix() -> Result<(), String> {
     };
     free_snap.projectiles = ProjectileStore::new().to_snapshot();
     free_snap.partition = PartitionGrid::new().to_snapshot();
+    free_snap.brains = BrainColumnsSnapshot {
+        format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
     free_snap.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![Some(TurretSlotSnapshot {

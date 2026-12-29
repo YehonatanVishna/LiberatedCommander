@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+mod brain;
 mod clock;
 mod combat;
 mod components;
@@ -20,6 +21,13 @@ mod turret;
 mod weapon;
 mod world;
 
+pub use brain::{
+    BRAIN_ARRIVAL_RADIUS, BRAIN_ARRIVAL_RADIUS_RAW, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    BRAIN_DEFAULT_GUARD_RANGE, BRAIN_DEFAULT_GUARD_RANGE_RAW, BRAIN_DEFAULT_VISION_RANGE,
+    BRAIN_DEFAULT_VISION_RANGE_RAW, BrainColumns, BrainColumnsSnapshot, BrainConfig,
+    BrainConfigSnapshot, BrainEntityIdSnapshot, BrainError, BrainOrder, BrainOrderSnapshot,
+    BrainSlotSnapshot, BrainState, TargetQuery, acquire_nearest_enemy, is_within_radius_2d,
+};
 pub use clock::{
     LOGIC_TICKS_PER_SECOND, SimPhase, TICK_DURATION, TICK_DURATION_RAW, ms_to_ticks_ceil,
 };
