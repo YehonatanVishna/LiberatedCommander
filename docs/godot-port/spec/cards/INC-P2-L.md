@@ -156,14 +156,17 @@ Add three methods on `Pathfinder`:
    - Iterates `ctx.arena.iter_alive()` ascending:
      - Skips entities without attached `Brain`, `health.is_effectively_dead()`, or without attached `Motion`.
      - Peeks `pathfinder.result(id)` (never touches brainless `pathfinder.results`).
+     - If the unit's locomotor surface is `LocomotorSurface::Air`, consumes & discards `take_result(id)` without applying ground waypoints or stopping orders.
      - **Stale / unwanted result guard:** computes `desired = desired_brain_destination(...)` and `expected_goal = desired.and_then(|d| adjust_destination(ctx.path_grid, path_cell_of(d)))`. If `desired.is_none()` or `expected_goal != Some(result.goal)`: consumes `take_result(id)`, clears waypoints if `desired.is_none()`, and `continue` (does not increment `applied_found`/`applied_unreachable` or overwrite active routes/orders).
      - **`PathOutcome::Found`**:
        - `tightened = tighten_path(ctx.path_grid, &result.path);`
        - If `tightened.is_empty()` → `take_result(id)`, `motions.clear_waypoints(ctx.arena, id)`, `report.applied_found += 1`.
-       - Else computes `anchor_idx = tightened.iter().rposition(|&c| c == start_cell)`. If `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and `anchor_idx.is_none()`, discards `take_result(id)` so the next tick re-paths cleanly.
+       - Else computes `anchor_idx = tightened.iter().rposition(|&c| c == start_cell)`.
+       - **Contiguous chunk provenance check (`> MAX_MOTION_WAYPOINTS` tightened paths):** if `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and current `motion.waypoints()` is a non-empty contiguous slice of `tightened` cell centers whose `slice_end < tightened.len() - 1`, `slice_start >= anchor_idx.unwrap_or(0) + 1`, `slice_end <= anchor_idx.unwrap_or(0) + MAX_MOTION_WAYPOINTS`, and (`len >= 2` or `slice_end == anchor_idx.unwrap_or(0) + MAX_MOTION_WAYPOINTS`), keeps `result` cached in `pathfinder.results` and skips without overwriting or incrementing `applied_found` (even when `anchor_idx.is_none()` in an intermediate string-pulled cell).
+       - Else if `tightened.len() > MAX_MOTION_WAYPOINTS + 1` and `anchor_idx.is_none()`, discards `take_result(id)` so the next tick re-paths cleanly.
        - Computes `remaining` after `anchor_idx` (or `tightened[1..]` / `tightened`).
        - If `remaining.is_empty()`: `take_result(id)`, computes `final_pos` (exact `dest` if in `result.goal`, else `path_cell_center(result.goal)`), clears waypoints + `stop_if_unengaged_move` if within `BRAIN_ARRIVAL_RADIUS` else sets `[final_pos]`, increments `report.applied_found += 1`.
-       - If `remaining.len() > MAX_MOTION_WAYPOINTS`: **keeps `result` cached in `pathfinder.results`** (no per-tick A* re-enqueue). If current `motion.waypoints().last()` already matches a cell center in `remaining`, skips without overwriting or incrementing `applied_found`; else sets the first `MAX_MOTION_WAYPOINTS` cell centers and increments `report.applied_found += 1`.
+       - If `remaining.len() > MAX_MOTION_WAYPOINTS`: **keeps `result` cached in `pathfinder.results`** (no per-tick A* re-enqueue), sets the first `MAX_MOTION_WAYPOINTS` cell centers, and increments `report.applied_found += 1`.
        - Else (`1 <= remaining.len() <= MAX_MOTION_WAYPOINTS`): `take_result(id)`, maps `remaining` via `path_cell_center`, replaces last waypoint with exact `dest` when `path_cell_of(dest) == result.goal`, calls `motions.set_waypoints(ctx.arena, id, waypoints)`, increments `report.applied_found += 1`.
      - **`PathOutcome::Unreachable`**:
        - `take_result(id)`, `motions.clear_waypoints(ctx.arena, id)`, calls `stop_if_unengaged_move(ctx.arena, id, brains)?` (stops `MoveTo` and targetless `AttackMove` to `Idle`; leaves `AttackTarget`/`Guard`/target-holding `AttackMove` active), increments `report.applied_unreachable += 1`.
