@@ -139,6 +139,7 @@ Exact rules:
 - `base_desired` is the existing braking-distance-limited speed, still clamped to `[min_speed, max_speed]` (`max_speed = profile.effective_speed(damaged)`). Acceleration/braking speed movement, direction vector, saturating position update, transform writeback (preserving altitude), and return value remain exactly as in `INC-P2-F`. The `MotionState` invariant `0 <= current_speed <= max_speed_bound()` remains intact (current speed can still be above `desired_speed` and brakes by `profile.braking`).
 - Wheeled below `min_turn_speed` (`can_turn == false`) is not slowed and not rotated (existing gate behavior): it continues accelerating along its current heading until speed reaches `min_turn_speed`.
 - Zero new state, zero snapshot/canonical/hash changes, zero RNG draws.
+- Known limitation (out of scope for this increment): a `min_turn_speed > 0` profile keeps its floor, so `Wheeled` has a minimum turning radius of about 2.6 world units (speed `21_845` raw / (turn rate `1_335` raw/tick * 2*pi)). A waypoint or destination lying inside that turning circle is not guaranteed to be captured within the 1-unit final arrival radius; tight-target pivoting, per-profile capture radii, or changing Brain/execution arrival tolerances are deferred to a future steering increment (changing the turn gate below `min_turn_speed` is explicitly excluded by the locked `INC-P2-F` turn-gate test).
 
 ---
 
