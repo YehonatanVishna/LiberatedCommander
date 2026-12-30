@@ -15,6 +15,12 @@ pub const MAX_MOTION_WAYPOINTS: usize = 256;
 /// Arrival radius for popping reached front waypoints: 1 world unit in Q16.16.
 pub const MOTION_ARRIVAL_RADIUS_RAW: i32 = 65_536;
 pub const MOTION_ARRIVAL_RADIUS: Fixed = Fixed::from_raw(MOTION_ARRIVAL_RADIUS_RAW);
+/// Arrival radius for popping non-final (intermediate) waypoints: 2 world units in Q16.16.
+pub const MOTION_INTERMEDIATE_ARRIVAL_RADIUS_RAW: i32 = 2 * MOTION_ARRIVAL_RADIUS_RAW;
+pub const MOTION_INTERMEDIATE_ARRIVAL_RADIUS: Fixed =
+    Fixed::from_raw(MOTION_INTERMEDIATE_ARRIVAL_RADIUS_RAW);
+/// Heading error at and beyond which the steering speed limit is zero: 45 degrees.
+pub const MOTION_STEERING_SLOWDOWN_ANGLE_RAW: u16 = 8_192;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum MotionError {
@@ -123,6 +129,16 @@ fn braking_speed_limit(braking: Fixed, distance: Fixed) -> Fixed {
     Fixed::from_raw(raw)
 }
 
+/// Linear heading-alignment speed limit: `max_speed` at 0 error, tapering to `0` at
+/// `MOTION_STEERING_SLOWDOWN_ANGLE_RAW` (45 degrees) and beyond.
+fn steering_speed_limit(max_speed: Fixed, heading_error_raw: u16) -> Fixed {
+    let remaining = i32::from(MOTION_STEERING_SLOWDOWN_ANGLE_RAW)
+        .saturating_sub(i32::from(heading_error_raw))
+        .max(0);
+    let alignment = Fixed::from_raw(remaining.saturating_mul(8));
+    max_speed * alignment
+}
+
 /// Integrates one tick of deterministic waypoint-following motion into `transform`/`motion`.
 /// Returns `true` iff the entity's horizontal position changed.
 pub fn integrate_motion(
@@ -136,17 +152,16 @@ pub fn integrate_motion(
     let position = transform.position();
     let mut yaw: Angle = transform.yaw();
 
-    let mut pop_count = 0_usize;
-    while let Some(&front) = motion.waypoints.get(pop_count) {
-        if position.dist(front) <= MOTION_ARRIVAL_RADIUS {
-            pop_count += 1;
+    while let Some(&front) = motion.waypoints.first() {
+        let arrival = if motion.waypoints.len() >= 2 {
+            MOTION_INTERMEDIATE_ARRIVAL_RADIUS
+        } else {
+            MOTION_ARRIVAL_RADIUS
+        };
+        if position.dist(front) <= arrival {
+            let _ = motion.waypoints.remove(0);
         } else {
             break;
-        }
-    }
-    if pop_count > 0 {
-        for _ in 0..pop_count {
-            let _ = motion.waypoints.remove(0);
         }
     }
 
@@ -155,12 +170,26 @@ pub fn integrate_motion(
         Some(target) => {
             let delta = target - position;
             let desired_yaw = atan2(delta.y, delta.x);
-            if motion.current_speed >= profile.min_turn_speed {
+            let can_turn = motion.current_speed >= profile.min_turn_speed;
+            if can_turn {
                 yaw =
                     yaw.advance_toward(desired_yaw, profile.effective_turn_rate(damaged).to_raw());
             }
             let limit = braking_speed_limit(profile.braking, position.dist(target));
-            limit.max(min_speed).min(max_speed)
+            let base_desired = limit.max(min_speed).min(max_speed);
+            if profile.min_speed == Fixed::ZERO && can_turn {
+                let heading_error = yaw.shortest_delta_to(desired_yaw).unsigned_abs();
+                let steering_limit = steering_speed_limit(max_speed, heading_error);
+                let floor = if profile.min_turn_speed > min_speed {
+                    profile.min_turn_speed.min(max_speed)
+                } else {
+                    min_speed
+                };
+                let steering_desired = steering_limit.max(floor).min(max_speed);
+                base_desired.min(steering_desired)
+            } else {
+                base_desired
+            }
         }
     };
 
@@ -1963,6 +1992,278 @@ mod tests {
         assert_eq!(cleared.locomotor(), LocomotorKind::Tank);
         assert_eq!(cleared.current_speed().to_raw(), 5_000);
         assert!(cleared.waypoints().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn steering_speed_limit_constants_and_taper() {
+        assert_eq!(MOTION_ARRIVAL_RADIUS_RAW, 65_536);
+        assert_eq!(MOTION_INTERMEDIATE_ARRIVAL_RADIUS_RAW, 131_072);
+        assert_eq!(MOTION_INTERMEDIATE_ARRIVAL_RADIUS, Fixed::from_raw(131_072));
+        assert_eq!(MOTION_STEERING_SLOWDOWN_ANGLE_RAW, 8_192);
+
+        let cases: [(i32, &[(u16, i32)]); 3] = [
+            (
+                96_119,
+                &[
+                    (0, 96_119),
+                    (1, 96_107),
+                    (2_048, 72_089),
+                    (4_096, 48_060),
+                    (6_144, 24_030),
+                    (8_192, 0),
+                    (8_193, 0),
+                    (16_384, 0),
+                    (32_768, 0),
+                ],
+            ),
+            (
+                65_536,
+                &[
+                    (0, 65_536),
+                    (1, 65_528),
+                    (2_048, 49_152),
+                    (4_096, 32_768),
+                    (6_144, 16_384),
+                    (8_192, 0),
+                ],
+            ),
+            (
+                148_548,
+                &[
+                    (0, 148_548),
+                    (1, 148_530),
+                    (2_048, 111_411),
+                    (4_096, 74_274),
+                    (6_144, 37_137),
+                    (8_192, 0),
+                ],
+            ),
+        ];
+        for (max_raw, expected) in cases {
+            for &(error, expected_raw) in expected {
+                assert_eq!(
+                    steering_speed_limit(Fixed::from_raw(max_raw), error).to_raw(),
+                    expected_raw,
+                    "max {max_raw}, error {error}"
+                );
+            }
+        }
+        assert_eq!(steering_speed_limit(Fixed::ZERO, 0), Fixed::ZERO);
+
+        let errors = [
+            0_u16, 1, 2, 1_024, 2_048, 4_096, 6_144, 8_191, 8_192, 9_000, 32_768,
+        ];
+        let mut previous = i32::MAX;
+        let mut distinct: Vec<i32> = Vec::new();
+        for error in errors {
+            let value = steering_speed_limit(Fixed::from_raw(96_119), error).to_raw();
+            assert!(value <= previous, "steering limit must be non-increasing");
+            previous = value;
+            if !distinct.contains(&value) {
+                distinct.push(value);
+            }
+        }
+        assert!(distinct.len() >= 4);
+    }
+
+    #[test]
+    fn integrate_motion_tank_steering_pivots_in_place_and_converges() -> Result<(), String> {
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(LocomotorKind::Tank, Fixed::ZERO, vec![wp(0, 655_360)])?;
+        for tick in 1..=9_u16 {
+            let moved = integrate_motion(false, &mut transform, &mut motion);
+            assert!(!moved, "zero speed pivot must not move on tick {tick}");
+            assert_transform(transform, 0, 0, 0, 850_u16 * tick);
+            assert_eq!(motion.current_speed().to_raw(), 0);
+            assert_eq!(motion.waypoints().len(), 1);
+        }
+        let moved = integrate_motion(false, &mut transform, &mut motion);
+        assert!(moved);
+        assert_transform(transform, 2_479, 2_630, 0, 8_500);
+        assert_eq!(motion.current_speed().to_raw(), 3_614);
+        assert_eq!(motion.waypoints().len(), 1);
+        for _ in 11..=26_u32 {
+            let _ = integrate_motion(false, &mut transform, &mut motion);
+        }
+        assert_transform(transform, 7_930, 613_701, 0, 18_346);
+        assert_eq!(motion.current_speed().to_raw(), 36_086);
+        assert_eq!(motion.waypoints().len(), 1);
+        let moved = integrate_motion(false, &mut transform, &mut motion);
+        assert!(moved);
+        assert_transform(transform, 2_544, 641_997, 0, 18_346);
+        assert_eq!(motion.current_speed().to_raw(), 28_804);
+        assert!(motion.waypoints().is_empty());
+
+        let mut damaged_transform = transform_at(0, 0, 0, 0);
+        let mut damaged_motion = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::from_raw(80_000),
+            vec![wp(0, 655_360)],
+        )?;
+        assert!(integrate_motion(
+            true,
+            &mut damaged_transform,
+            &mut damaged_motion
+        ));
+        assert_transform(damaged_transform, 72_607, 4_013, 0, 576);
+        assert_eq!(damaged_motion.current_speed().to_raw(), 72_718);
+        assert_eq!(damaged_motion.waypoints().len(), 1);
+
+        let mut fresh_transform = transform_at(0, 0, 0, 0);
+        let mut fresh_motion = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::from_raw(80_000),
+            vec![wp(0, 655_360)],
+        )?;
+        assert!(integrate_motion(
+            false,
+            &mut fresh_transform,
+            &mut fresh_motion
+        ));
+        assert_transform(fresh_transform, 72_476, 5_920, 0, 850);
+        assert_eq!(fresh_motion.current_speed().to_raw(), 72_718);
+        assert_eq!(fresh_motion.waypoints().len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn integrate_motion_wheeled_min_turn_floor_and_low_speed_gate() -> Result<(), String> {
+        assert_eq!(
+            LocomotorKind::Wheeled.profile().min_turn_speed.to_raw(),
+            21_845
+        );
+        assert_eq!(LocomotorKind::Wheeled.profile().min_speed.to_raw(), 0);
+        assert_eq!(LocomotorKind::Jet.profile().min_speed.to_raw(), 98_304);
+        for kind in [
+            LocomotorKind::BasicHuman,
+            LocomotorKind::Dozer,
+            LocomotorKind::Heli,
+            LocomotorKind::Infantry,
+            LocomotorKind::Tank,
+        ] {
+            assert_eq!(kind.profile().min_speed.to_raw(), 0);
+            assert_eq!(kind.profile().min_turn_speed.to_raw(), 0);
+        }
+
+        let mut low_transform = transform_at(0, 0, 0, 0);
+        let mut low_motion = motion_with_speed(
+            LocomotorKind::Wheeled,
+            Fixed::from_raw(21_844),
+            vec![wp(0, 655_360)],
+        )?;
+        assert!(integrate_motion(false, &mut low_transform, &mut low_motion));
+        assert_transform(low_transform, 29_854, 0, 0, 0);
+        assert_eq!(low_motion.current_speed().to_raw(), 29_854);
+        assert_eq!(low_motion.waypoints().len(), 1);
+
+        let mut floor_transform = transform_at(0, 0, 0, 0);
+        let mut floor_motion = motion_with_speed(
+            LocomotorKind::Wheeled,
+            Fixed::from_raw(30_000),
+            vec![wp(0, 655_360)],
+        )?;
+        assert!(integrate_motion(
+            false,
+            &mut floor_transform,
+            &mut floor_motion
+        ));
+        assert_transform(floor_transform, 21_666, 2_788, 0, 1_335);
+        assert_eq!(floor_motion.current_speed().to_raw(), 21_845);
+        assert_eq!(floor_motion.waypoints().len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn integrate_motion_intermediate_pop_radius_and_final_precision() -> Result<(), String> {
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::ZERO,
+            vec![wp(131_072, 0), wp(131_073, 0)],
+        )?;
+        assert!(integrate_motion(false, &mut transform, &mut motion));
+        assert_eq!(motion.waypoints(), &[wp(131_073, 0)]);
+        assert_transform(transform, 5_097, 0, 0, 0);
+        assert_eq!(motion.current_speed().to_raw(), 5_097);
+
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::ZERO,
+            vec![wp(131_073, 0), wp(0, 655_360)],
+        )?;
+        assert!(integrate_motion(false, &mut transform, &mut motion));
+        assert_eq!(motion.waypoints().len(), 2);
+        assert_eq!(motion.waypoints().first().copied(), Some(wp(131_073, 0)));
+        assert_transform(transform, 5_097, 0, 0, 0);
+        assert_eq!(motion.current_speed().to_raw(), 5_097);
+
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::ZERO,
+            vec![wp(131_072, 0), wp(100_000, 0), wp(200_000, 0)],
+        )?;
+        assert!(integrate_motion(false, &mut transform, &mut motion));
+        assert_eq!(motion.waypoints(), &[wp(200_000, 0)]);
+        assert_transform(transform, 5_097, 0, 0, 0);
+        assert_eq!(motion.current_speed().to_raw(), 5_097);
+
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(LocomotorKind::Tank, Fixed::ZERO, vec![wp(65_536, 0)])?;
+        assert!(!integrate_motion(false, &mut transform, &mut motion));
+        assert!(motion.waypoints().is_empty());
+        assert_transform(transform, 0, 0, 0, 0);
+        assert_eq!(motion.current_speed().to_raw(), 0);
+
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(LocomotorKind::Tank, Fixed::ZERO, vec![wp(65_537, 0)])?;
+        assert!(integrate_motion(false, &mut transform, &mut motion));
+        assert_eq!(motion.waypoints(), &[wp(65_537, 0)]);
+        assert_transform(transform, 5_097, 0, 0, 0);
+        assert_eq!(motion.current_speed().to_raw(), 5_097);
+
+        let mut transform = transform_at(0, 0, 0, 0);
+        let mut motion = motion_with_speed(LocomotorKind::Tank, Fixed::ZERO, vec![wp(100_000, 0)])?;
+        assert!(integrate_motion(false, &mut transform, &mut motion));
+        assert_eq!(motion.waypoints().len(), 1);
+        assert_eq!(
+            motion.waypoints().first().map(|p| p.x.to_raw()),
+            Some(100_000)
+        );
+        assert_transform(transform, 5_097, 0, 0, 0);
+        assert_eq!(motion.current_speed().to_raw(), 5_097);
+        Ok(())
+    }
+
+    #[test]
+    fn integrate_motion_jet_nonzero_min_speed_skips_steering() -> Result<(), String> {
+        let mut jet_transform = transform_at(0, 0, 0, 0);
+        let mut jet_motion = motion_with_speed(
+            LocomotorKind::Jet,
+            Fixed::from_raw(200_000),
+            vec![wp(0, 65_536_000)],
+        )?;
+        assert!(integrate_motion(false, &mut jet_transform, &mut jet_motion));
+        assert_transform(jet_transform, 208_769, 17_052, 0, 850);
+        assert_eq!(jet_motion.current_speed().to_raw(), 209_466);
+        assert_eq!(jet_motion.waypoints().len(), 1);
+
+        let mut tank_transform = transform_at(0, 0, 0, 0);
+        let mut tank_motion = motion_with_speed(
+            LocomotorKind::Tank,
+            Fixed::from_raw(80_000),
+            vec![wp(0, 65_536_000)],
+        )?;
+        assert!(integrate_motion(
+            false,
+            &mut tank_transform,
+            &mut tank_motion
+        ));
+        assert_transform(tank_transform, 72_476, 5_920, 0, 850);
+        assert_eq!(tank_motion.current_speed().to_raw(), 72_718);
+        assert_eq!(tank_motion.waypoints().len(), 1);
         Ok(())
     }
 }

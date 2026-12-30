@@ -79,8 +79,10 @@ pub use map_load::{
 };
 pub use motion::{
     MAX_MOTION_WAYPOINTS, MOTION_ARRIVAL_RADIUS, MOTION_ARRIVAL_RADIUS_RAW,
-    MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns, MotionColumnsSnapshot, MotionError,
-    MotionSlotSnapshot, MotionState, MotionWaypointSnapshot, integrate_motion,
+    MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MOTION_INTERMEDIATE_ARRIVAL_RADIUS,
+    MOTION_INTERMEDIATE_ARRIVAL_RADIUS_RAW, MOTION_STEERING_SLOWDOWN_ANGLE_RAW, MotionColumns,
+    MotionColumnsSnapshot, MotionError, MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
+    integrate_motion,
 };
 pub use partition::{
     MAX_PARTITION_CELL, MIN_PARTITION_CELL, PARTITION_CELL_SIZE, PARTITION_CELL_SIZE_RAW,
