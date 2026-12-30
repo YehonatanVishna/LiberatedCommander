@@ -12,6 +12,7 @@ mod death;
 mod entity;
 mod execution;
 mod locomotor;
+mod map_load;
 mod motion;
 mod partition;
 mod path_grid;
@@ -67,6 +68,13 @@ pub use execution::{
 pub use locomotor::{
     GroupMovementPriority, LOCOMOTOR_PROFILE_COUNT, LOCOMOTOR_PROFILES, LocomotorAppearance,
     LocomotorKind, LocomotorProfile, LocomotorSurface, ZAxisBehavior,
+};
+pub use map_load::{
+    MAP_CLIFF_DELTA_HEIGHT_THRESHOLD, MAP_HEIGHT_SCALE_DEN, MAP_HEIGHT_SCALE_NUM,
+    MAP_HEIGHT_SCALE_STR, MAP_PATH_CELLS_PER_SHROUD_CELL, MAP_XY_FACTOR_STR,
+    MAX_MAP_WATER_COORD_ABS, MAX_MAP_WATER_POLYGON_POINTS, MAX_MAP_WATER_POLYGONS, MapLoadError,
+    build_path_grid_from_map, build_shroud_grid_from_map, is_cliff_cell_heights,
+    point_in_water_polygon, shroud_dimensions_for_playable,
 };
 pub use motion::{
     MAX_MOTION_WAYPOINTS, MOTION_ARRIVAL_RADIUS, MOTION_ARRIVAL_RADIUS_RAW,

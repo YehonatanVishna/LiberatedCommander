@@ -131,6 +131,7 @@ version = "0.1.0"
 name = "lc-sim"
 version = "0.1.0"
 dependencies = [
+ "lc-data",
  "lc-math",
  "serde",
  "serde_json",

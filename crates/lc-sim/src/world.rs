@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::collections::VecDeque;
 
+use lc_data::MapData;
 use lc_math::{CanonicalWriter, Fixed, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +18,7 @@ use crate::execution::{
     AutoFireContext, NavContext, advance_auto_fire, apply_brain_path_results,
     sync_brain_path_requests,
 };
+use crate::map_load::{MapLoadError, build_path_grid_from_map, build_shroud_grid_from_map};
 use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
 use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
@@ -26,8 +28,8 @@ use crate::projectile::{
     AttackerModifiers, CombatContext, DamageTargetMeta, ProjectileStore, ProjectileStoreSnapshot,
 };
 use crate::shroud::{
-    ShroudGrid, ShroudGridSnapshot, VisionColumns, VisionColumnsSnapshot, VisionState,
-    advance_shroud,
+    MAX_SHROUD_PLAYERS, ShroudGrid, ShroudGridSnapshot, VisionColumns, VisionColumnsSnapshot,
+    VisionState, advance_shroud,
 };
 use crate::turret::{TurretColumns, TurretColumnsSnapshot, TurretState};
 use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
@@ -172,6 +174,23 @@ impl World {
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
         }
+    }
+
+    pub fn from_map(
+        seed: u64,
+        player_count: u32,
+        starting_credits: u32,
+        map: &MapData,
+    ) -> Result<Self, MapLoadError> {
+        if player_count == 0 || player_count > MAX_SHROUD_PLAYERS {
+            return Err(MapLoadError::InvalidPlayerCount);
+        }
+        let path_grid = build_path_grid_from_map(map)?;
+        let shroud = build_shroud_grid_from_map(map, player_count)?;
+        let mut world = Self::new(seed, player_count, starting_credits);
+        world.path_grid = path_grid;
+        world.shroud = shroud;
+        Ok(world)
     }
 
     pub const fn tick(&self) -> u64 {

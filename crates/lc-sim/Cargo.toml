@@ -10,6 +10,7 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+lc-data.workspace = true
 lc-math.workspace = true
 serde.workspace = true
 
