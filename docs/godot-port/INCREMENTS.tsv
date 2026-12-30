@@ -28,3 +28,4 @@ INC-P2-L	2	Brain-to-motion/pathfinder order execution and Phase-8 automatic weap
 INC-P2-M	2	Phase-9 death cleanup, LifetimeUpdate, and OCL_GenericDebris	eaa0b705cc9935057dc599b7882c5f12d001bd07	1189	10	223	0	84305	2	4	0	0	landed
 INC-P2-N	2	Phase-11 shroud visibility grid, VisionColumns, temporary reveals, and dirty rects	c1ba9fadd85ebf9ddea67747846feb254ea0da94	1748	10	233	0	84305	2	5	0	0	landed
 INC-P2-O	2	Map-derived PathGrid and ShroudGrid builders and World::from_map	c0187606687ed900fe1e3ab8ba64b6f8f8b5eaef	485	10	243	0	84305	2	2	2	0	landed
+INC-P2-P	2	Shroud-filtered AI targeting and auto-fire visibility gating	9bc95416f814ac6830f5ce3bff011bf1621c9f5c	94	10	253	0	84305	5	11	2	0	landed
