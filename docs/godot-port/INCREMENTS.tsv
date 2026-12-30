@@ -25,3 +25,4 @@ INC-P2-I	2	Combat damage delivery, dumb projectiles, 3D AoE splash, and World ph
 INC-P2-J	2	Deterministic turret tracking, aiming/recenter state, and World phase-5 wiring	0a37498aeb8c2b28c5001cfcfbb387f7ebf786eb	907	10	188	0	84305	4	18	1	0	landed
 INC-P2-K	2	Unit AI brain state machine, spatial target acquisition, and World phase-5 wiring	95a97a552b7c8f74877b6d57fdb59d249504868b	963	10	198	0	84305	4	13	1	0	landed
 INC-P2-L	2	Brain-to-motion/pathfinder order execution and Phase-8 automatic weapon firing	6ae765d55b74b0f084288576954017d8e37d347b	999	15	213	0	84305	4	22	1	0	landed
+INC-P2-M	2	Phase-9 death cleanup, LifetimeUpdate, and OCL_GenericDebris	eaa0b705cc9935057dc599b7882c5f12d001bd07	1189	10	223	0	84305	2	4	0	0	landed
