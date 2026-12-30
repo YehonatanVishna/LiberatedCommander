@@ -10,12 +10,14 @@ use lc_sim::{
     LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION, LifecycleColumns, LifecycleColumnsSnapshot,
     MAX_ENTITY_SLOTS, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns, MotionColumnsSnapshot,
     PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid, PhysicsColumns, PhysicsColumnsSnapshot,
-    ProjectileStore, SNAPSHOT_FORMAT_VERSION, SimPoint3, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
-    TURRET_DEFAULT_PITCH_RATE_RAW, TURRET_DEFAULT_RECENTER_TICKS, TURRET_DEFAULT_TURN_RATE_RAW,
-    TURRET_MAX_PITCH_LIMIT_RAW, TurretColumns, TurretColumnsSnapshot, TurretConfig,
-    TurretConfigSnapshot, TurretMode, TurretSlotSnapshot, TurretState, TurretTarget,
-    TurretTargetSnapshot, UnitKindClass, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumns,
-    WeaponColumnsSnapshot, World, WorldSnapshot, default_armor_table, default_damage_rules,
+    ProjectileStore, SNAPSHOT_FORMAT_VERSION, ShroudGrid, SimPoint3,
+    TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TURRET_DEFAULT_PITCH_RATE_RAW,
+    TURRET_DEFAULT_RECENTER_TICKS, TURRET_DEFAULT_TURN_RATE_RAW, TURRET_MAX_PITCH_LIMIT_RAW,
+    TurretColumns, TurretColumnsSnapshot, TurretConfig, TurretConfigSnapshot, TurretMode,
+    TurretSlotSnapshot, TurretState, TurretTarget, TurretTargetSnapshot, UnitKindClass,
+    VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION, VisionColumns, VisionColumnsSnapshot,
+    WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumns, WeaponColumnsSnapshot, World,
+    WorldSnapshot, default_armor_table, default_damage_rules,
 };
 
 fn pt(x: i32, y: i32, z: i32) -> SimPoint3 {
@@ -139,6 +141,8 @@ fn build_aiming_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityId; 3
     snap.turrets = turrets.to_snapshot(&arena);
     snap.brains = BrainColumns::new().to_snapshot(&arena);
     snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
     Ok((snap, [shooter, target, dead_owner]))
 }
@@ -147,8 +151,8 @@ fn build_aiming_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityId; 3
 fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), String> {
     let base = World::new(42, 2, 100);
     let base_snap = base.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
-    assert_eq!(base_snap.format_version, 11);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 12);
+    assert_eq!(base_snap.format_version, 12);
     assert_eq!(
         base_snap.turrets.format_version,
         TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -170,6 +174,10 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty lifecycles
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty debris
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty death_events
+    expected_empty.extend_from_slice(&[0_u8; 4]); // empty vision
+    expected_empty.extend_from_slice(&[0_u8; 12]); // empty shroud dims
+    expected_empty.extend_from_slice(&[30, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]); // shroud persist + next_id
+    expected_empty.extend_from_slice(&[0_u8; 20]); // empty shroud vecs
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty partition
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty path_grid
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty pathfinder
@@ -182,7 +190,7 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // pending commands
     expected_empty.extend_from_slice(&[0_u8; 8]); // applied
     expected_empty.extend_from_slice(&[0_u8; 8]); // rejected
-    assert_eq!(expected_empty.len(), 166);
+    assert_eq!(expected_empty.len(), 214);
     assert_eq!(
         base.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected_empty)
@@ -217,6 +225,8 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     snap.turrets = turrets.to_snapshot(&arena);
     snap.brains = BrainColumns::new().to_snapshot(&arena);
     snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
     let world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
 
@@ -265,6 +275,12 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Death events: empty.
     expected.extend_from_slice(&[0_u8; 4]);
+    // Vision: 1 slot absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Shroud: empty (44B).
+    expected.extend_from_slice(&[0_u8; 12]);
+    expected.extend_from_slice(&[30, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+    expected.extend_from_slice(&[0_u8; 20]);
     // Partition + empty path_grid/pathfinder + scalars.
     expected.extend_from_slice(&[
         1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
@@ -280,7 +296,7 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 303);
+    assert_eq!(expected.len(), 352);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -505,6 +521,11 @@ fn world_turrets_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), 
         format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
+    gen_snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    gen_snap.shroud = ShroudGrid::empty().to_snapshot();
     gen_snap.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![Some(TurretSlotSnapshot {
@@ -686,6 +707,11 @@ fn world_turrets_snapshot_validation_matrix() -> Result<(), String> {
         format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
+    free_snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    free_snap.shroud = ShroudGrid::empty().to_snapshot();
     free_snap.turrets = TurretColumnsSnapshot {
         format_version: TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![Some(TurretSlotSnapshot {

@@ -25,6 +25,10 @@ use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
 use crate::projectile::{
     AttackerModifiers, CombatContext, DamageTargetMeta, ProjectileStore, ProjectileStoreSnapshot,
 };
+use crate::shroud::{
+    ShroudGrid, ShroudGridSnapshot, VisionColumns, VisionColumnsSnapshot, VisionState,
+    advance_shroud,
+};
 use crate::turret::{TurretColumns, TurretColumnsSnapshot, TurretState};
 use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
 
@@ -64,7 +68,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 11;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 12;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -89,6 +93,8 @@ pub struct WorldSnapshot {
     pub lifecycles: LifecycleColumnsSnapshot,
     pub debris: DebrisStoreSnapshot,
     pub last_tick_death_events: Vec<DeathEventSnapshot>,
+    pub vision: VisionColumnsSnapshot,
+    pub shroud: ShroudGridSnapshot,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -127,6 +133,8 @@ pub struct World {
     lifecycles: LifecycleColumns,
     debris: DebrisStore,
     last_tick_death_events: Vec<DeathEvent>,
+    vision: VisionColumns,
+    shroud: ShroudGrid,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -158,6 +166,8 @@ impl World {
             lifecycles: LifecycleColumns::new(),
             debris: DebrisStore::new(),
             last_tick_death_events: Vec::new(),
+            vision: VisionColumns::new(),
+            shroud: ShroudGrid::empty(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -268,6 +278,18 @@ impl World {
 
     pub fn last_tick_death_events(&self) -> &[DeathEvent] {
         &self.last_tick_death_events
+    }
+
+    pub fn entity_vision(&self, id: EntityId) -> Option<&VisionState> {
+        self.vision.get(&self.entities, id)
+    }
+
+    pub fn vision(&self) -> &VisionColumns {
+        &self.vision
+    }
+
+    pub fn shroud(&self) -> &ShroudGrid {
+        &self.shroud
     }
 
     pub fn partition(&self) -> &PartitionGrid {
@@ -430,6 +452,14 @@ impl World {
             let _ = advance_death_cleanup(self.tick, &mut death_targets);
         }
 
+        // Phase 11 (Shroud): update per-player visibility grid, temporary reveals, and dirty rects.
+        let _ = advance_shroud(
+            &self.entities,
+            &self.components,
+            &mut self.vision,
+            &mut self.shroud,
+        );
+
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
         self.tick = self.tick.wrapping_add(1);
@@ -467,6 +497,8 @@ impl World {
             lifecycles: self.lifecycles.to_snapshot(&self.entities),
             debris: self.debris.to_snapshot(),
             last_tick_death_events: death_events_to_snapshot(&self.last_tick_death_events),
+            vision: self.vision.to_snapshot(&self.entities),
+            shroud: self.shroud.to_snapshot(),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -512,6 +544,17 @@ impl World {
             &snap.last_tick_death_events,
         )
         .map_err(|_| SnapshotError("invalid death events snapshot"))?;
+        let vision = VisionColumns::from_snapshot(&entities, snap.treasuries.len(), &snap.vision)
+            .map_err(|_| SnapshotError("invalid vision columns snapshot"))?;
+        let shroud = ShroudGrid::from_snapshot(&snap.shroud)
+            .map_err(|_| SnapshotError("invalid shroud grid snapshot"))?;
+        if !shroud.is_empty()
+            && usize::try_from(shroud.player_count()).ok() != Some(snap.treasuries.len())
+        {
+            return Err(SnapshotError(
+                "shroud player count does not match treasuries",
+            ));
+        }
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -559,6 +602,8 @@ impl World {
             lifecycles,
             debris,
             last_tick_death_events,
+            vision,
+            shroud,
             partition,
             path_grid,
             pathfinder,
@@ -580,6 +625,8 @@ impl World {
         self.lifecycles.write_canonical(&self.entities, &mut w);
         self.debris.write_canonical(&mut w);
         write_death_events_canonical(&self.last_tick_death_events, &mut w);
+        self.vision.write_canonical(&self.entities, &mut w);
+        self.shroud.write_canonical(&mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);

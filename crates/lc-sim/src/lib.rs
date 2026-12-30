@@ -19,6 +19,7 @@ mod path_ops;
 mod pathfinder;
 mod physics;
 mod projectile;
+mod shroud;
 mod turret;
 mod weapon;
 mod world;
@@ -116,6 +117,20 @@ pub use projectile::{
     SimPoint3, WeaponDeliveryParams, compute_projectile_arc_peak, compute_projectile_flight_ticks,
     deliver_weapon_damage, fire_weapon_shot, is_within_splash_sphere_3d,
     sample_projectile_position,
+};
+pub use shroud::{
+    DEFAULT_BUILDING_SHROUD_CLEARING_RANGE_RAW, DEFAULT_UNIT_SHROUD_CLEARING_RANGE_RAW,
+    DEFAULT_UNLOOK_PERSIST_TICKS, MAX_PENDING_UNLOOKS, MAX_SHROUD_GRID_CELLS,
+    MAX_SHROUD_GRID_DIMENSION, MAX_SHROUD_PLAYERS, MAX_SHROUD_REVEAL_RADIUS_CELLS,
+    MAX_SHROUD_TOTAL_ENTRIES, MAX_TEMP_SHROUD_REVEALS, MAX_WORLD_SHROUD_CELL,
+    MIN_WORLD_SHROUD_CELL, PendingUnlook, PendingUnlookSnapshot, SHROUD_CELL_SIZE,
+    SHROUD_CELL_SIZE_RAW, SHROUD_GRID_SNAPSHOT_FORMAT_VERSION, SHROUD_HALF_CELL_RAW, ShroudCell,
+    ShroudCellState, ShroudDirtyRect, ShroudDirtyRectSnapshot, ShroudError, ShroudGrid,
+    ShroudGridSnapshot, ShroudRevealId, ShroudScanline, ShroudStatus, ShroudTickReport,
+    TempShroudReveal, TempShroudRevealSnapshot, VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    VisionColumns, VisionColumnsSnapshot, VisionConfig, VisionConfigSnapshot, VisionSighting,
+    VisionSightingSnapshot, VisionSlotSnapshot, VisionState, advance_shroud, circle_scanlines,
+    shroud_cell_center, shroud_cell_of, valid_player_mask, world_dist_to_shroud_cells,
 };
 pub use turret::{
     TURRET_ALIGN_TOLERANCE_RAW, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,

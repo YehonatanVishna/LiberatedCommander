@@ -7,8 +7,9 @@ use lc_sim::{
     DamageableState, EntityArena, EntityColumns, EntityId, EntityTransform, LifecycleColumns,
     LocomotorKind, MotionColumns, MotionState, PartitionGrid, PathCell, PathGrid, PathOutcome,
     PathRequest, PathTerrain, Pathfinder, PhysicsColumns, ProjectileStore, SNAPSHOT_FORMAT_VERSION,
-    TurretColumns, TurretConfig, TurretState, WeaponColumns, WeaponKind, WeaponSetState,
-    WeaponSlotIndex, World, WorldSnapshot, is_within_radius_2d, path_cell_center, path_cell_of,
+    ShroudGrid, TurretColumns, TurretConfig, TurretState, VisionColumns, WeaponColumns, WeaponKind,
+    WeaponSetState, WeaponSlotIndex, World, WorldSnapshot, is_within_radius_2d, path_cell_center,
+    path_cell_of,
 };
 
 fn vec2(x: i32, y: i32) -> FixedVec2 {
@@ -121,6 +122,8 @@ fn world_step_tick_phase5_moveto_routes_around_wall_and_reaches_exact_dest() -> 
     snap.turrets = TurretColumns::new().to_snapshot(&arena);
     snap.brains = brains.to_snapshot(&arena);
     snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
     snap.path_grid = grid.to_snapshot();
     snap.pathfinder = Pathfinder::new().to_snapshot();
@@ -359,6 +362,8 @@ fn world_step_tick_phase5_unreachable_stops_moveto_and_preserves_brainless_resul
     snap.turrets = TurretColumns::new().to_snapshot(&arena);
     snap.brains = brains.to_snapshot(&arena);
     snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
     snap.path_grid = grid.to_snapshot();
     snap.pathfinder = pf.to_snapshot();
@@ -471,6 +476,8 @@ fn world_step_tick_phase5_unreachable_stops_moveto_and_preserves_brainless_resul
     d_snap.turrets = TurretColumns::new().to_snapshot(&d_arena);
     d_snap.brains = d_brains.to_snapshot(&d_arena);
     d_snap.lifecycles = LifecycleColumns::new().to_snapshot(&d_arena);
+    d_snap.vision = VisionColumns::new().to_snapshot(&d_arena);
+    d_snap.shroud = ShroudGrid::empty().to_snapshot();
     d_snap.partition = d_partition.to_snapshot();
     d_snap.path_grid = dirty_grid.to_snapshot();
     d_snap.pathfinder = d_pf.to_snapshot();
@@ -577,6 +584,8 @@ fn world_step_tick_phase8_hitscan_and_ballistic_auto_fire_respect_turret_and_ord
     snap.turrets = turrets.to_snapshot(&arena);
     snap.brains = brains.to_snapshot(&arena);
     snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
 
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
@@ -801,8 +810,8 @@ fn world_mid_execution_snapshot_continuation_parity_and_u64_max_tick() -> Result
         .map_err(|e| e.to_string())?;
 
     let mut base_snap = World::new(99, 2, 500).to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
-    assert_eq!(base_snap.format_version, 11);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 12);
+    assert_eq!(base_snap.format_version, 12);
     base_snap.entities = arena.to_snapshot();
     base_snap.components = components.to_snapshot();
     base_snap.motions = motions.to_snapshot(&arena);
@@ -812,6 +821,8 @@ fn world_mid_execution_snapshot_continuation_parity_and_u64_max_tick() -> Result
     base_snap.turrets = turrets.to_snapshot(&arena);
     base_snap.brains = brains.to_snapshot(&arena);
     base_snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
+    base_snap.vision = VisionColumns::new().to_snapshot(&arena);
+    base_snap.shroud = ShroudGrid::empty().to_snapshot();
     base_snap.partition = partition.to_snapshot();
     let mut mid_pf = Pathfinder::new();
     mid_pf

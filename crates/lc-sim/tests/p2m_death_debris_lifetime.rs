@@ -12,9 +12,9 @@ use lc_sim::{
     LocomotorKind, MAX_ACTIVE_DEBRIS, MotionColumns, MotionState, OCL_GENERIC_DEBRIS_COUNT,
     PHYSICS_MASS_DEBRIS, PHYSICS_MASS_DEBRIS_RAW, PartitionGrid, PathCell, PathGrid, PathRequest,
     PathTerrain, Pathfinder, PhysicsColumns, PhysicsConfig, PhysicsState, ProjectileStore,
-    SNAPSHOT_FORMAT_VERSION, TurretColumns, TurretConfig, TurretState, UnitKindClass,
-    WeaponColumns, WeaponKind, WeaponSetState, World, WorldSnapshot, default_armor_table,
-    default_damage_rules,
+    SNAPSHOT_FORMAT_VERSION, ShroudGrid, TurretColumns, TurretConfig, TurretState, UnitKindClass,
+    VisionColumns, WeaponColumns, WeaponKind, WeaponSetState, World, WorldSnapshot,
+    default_armor_table, default_damage_rules,
 };
 
 fn vec2(x_raw: i32, y_raw: i32) -> FixedVec2 {
@@ -78,10 +78,10 @@ fn deal_lethal(
 
 #[test]
 fn world_death_debris_events_snapshot_hash_and_manual_canonical_bytes() -> Result<(), String> {
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 12);
     let empty_world = World::new(42, 2, 100);
     let empty_snap = empty_world.to_snapshot();
-    assert_eq!(empty_snap.format_version, 11);
+    assert_eq!(empty_snap.format_version, 12);
     assert_eq!(
         empty_snap.lifecycles.format_version,
         LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -113,6 +113,10 @@ fn world_death_debris_events_snapshot_hash_and_manual_canonical_bytes() -> Resul
     expected_empty.extend_from_slice(&[0_u8; 4]); // lifecycles
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // debris
     expected_empty.extend_from_slice(&[0_u8; 4]); // last_tick_death_events
+    expected_empty.extend_from_slice(&[0_u8; 4]); // vision
+    expected_empty.extend_from_slice(&[0_u8; 12]); // shroud dims
+    expected_empty.extend_from_slice(&[30, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]); // shroud persist + next_id
+    expected_empty.extend_from_slice(&[0_u8; 20]); // shroud vecs
     expected_empty.extend_from_slice(&[0_u8; 4]); // partition
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // path_grid
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // pathfinder
@@ -125,7 +129,7 @@ fn world_death_debris_events_snapshot_hash_and_manual_canonical_bytes() -> Resul
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // pending commands
     expected_empty.extend_from_slice(&[0_u8; 8]); // applied
     expected_empty.extend_from_slice(&[0_u8; 8]); // rejected
-    assert_eq!(expected_empty.len(), 166);
+    assert_eq!(expected_empty.len(), 214);
     assert_eq!(
         empty_world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected_empty)
@@ -207,6 +211,8 @@ fn world_death_debris_events_snapshot_hash_and_manual_canonical_bytes() -> Resul
         death_ocl_code: Some(0),
         tick: 12_345,
     }];
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
 
     let world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
@@ -278,6 +284,12 @@ fn world_death_debris_events_snapshot_hash_and_manual_canonical_bytes() -> Resul
     expected.extend_from_slice(&[1, 1]); // fx Some(1)
     expected.extend_from_slice(&[1, 0]); // ocl Some(0)
     expected.extend_from_slice(&12_345_u64.to_le_bytes());
+    // Vision (5B): len 1 + absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Shroud (44B): empty.
+    expected.extend_from_slice(&[0_u8; 12]);
+    expected.extend_from_slice(&[30, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+    expected.extend_from_slice(&[0_u8; 20]);
     // Partition (24B): (0,-1) -> [0:1] (y = -200 floors to cell -1).
     expected.extend_from_slice(&1_u32.to_le_bytes());
     expected.extend_from_slice(&0_i32.to_le_bytes());
@@ -297,7 +309,7 @@ fn world_death_debris_events_snapshot_hash_and_manual_canonical_bytes() -> Resul
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 371);
+    assert_eq!(expected.len(), 420);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -563,6 +575,8 @@ fn world_phase8_lethal_hit_phase9_destroy_ocl_debris_arc_expiry_and_refs() -> Re
     snap.turrets = turrets.to_snapshot(&arena);
     snap.brains = brains.to_snapshot(&arena);
     snap.lifecycles = lifecycles.to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
     snap.path_grid = grid.to_snapshot();
     snap.pathfinder = pathfinder.to_snapshot();
@@ -721,6 +735,8 @@ fn world_lifetime_expiry_single_fire_fx_lifo_reuse_and_debris_cap() -> Result<()
     snap.turrets = TurretColumns::new().to_snapshot(&arena);
     snap.brains = BrainColumns::new().to_snapshot(&arena);
     snap.lifecycles = lifecycles.to_snapshot(&arena);
+    snap.vision = VisionColumns::new().to_snapshot(&arena);
+    snap.shroud = ShroudGrid::empty().to_snapshot();
     snap.partition = partition.to_snapshot();
 
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
@@ -831,6 +847,8 @@ fn world_lifetime_expiry_single_fire_fx_lifo_reuse_and_debris_cap() -> Result<()
     cap_snap.brains = BrainColumns::new().to_snapshot(&cap_arena);
     cap_snap.lifecycles = cap_lc.to_snapshot(&cap_arena);
     cap_snap.debris = prefilled_debris.to_snapshot();
+    cap_snap.vision = VisionColumns::new().to_snapshot(&cap_arena);
+    cap_snap.shroud = ShroudGrid::empty().to_snapshot();
     cap_snap.partition = cap_part.to_snapshot();
 
     let mut cap_world = World::from_snapshot(&cap_snap).map_err(|e| e.to_string())?;
@@ -949,6 +967,8 @@ fn world_mid_debris_snapshot_continuation_parity_and_u64_max_tick() -> Result<()
     base_snap.turrets = TurretColumns::new().to_snapshot(&arena);
     base_snap.brains = BrainColumns::new().to_snapshot(&arena);
     base_snap.lifecycles = lifecycles.to_snapshot(&arena);
+    base_snap.vision = VisionColumns::new().to_snapshot(&arena);
+    base_snap.shroud = ShroudGrid::empty().to_snapshot();
     base_snap.partition = partition.to_snapshot();
 
     let mut uninterrupted = World::from_snapshot(&base_snap).map_err(|e| e.to_string())?;

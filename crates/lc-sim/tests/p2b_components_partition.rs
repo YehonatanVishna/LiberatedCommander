@@ -4,14 +4,16 @@
 use lc_math::{Angle, Fixed, FixedVec2, LogicRng, xxhash64};
 use lc_sim::{
     ArmorId, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION, BrainColumnsSnapshot,
-    DEBRIS_STORE_SNAPSHOT_FORMAT_VERSION, DamageableState, DebrisStoreSnapshot,
-    ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns, EntityColumnsSnapshot,
-    EntityId, EntitySlotComponentsSnapshot, EntityTransform,
+    DEBRIS_STORE_SNAPSHOT_FORMAT_VERSION, DEFAULT_UNLOOK_PERSIST_TICKS, DamageableState,
+    DebrisStoreSnapshot, ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityColumns,
+    EntityColumnsSnapshot, EntityId, EntitySlotComponentsSnapshot, EntityTransform,
     LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION, LifecycleColumnsSnapshot, MAX_PARTITION_CELL,
     MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumnsSnapshot, PARTITION_CELL_SIZE_RAW,
     PARTITION_GRID_SNAPSHOT_FORMAT_VERSION, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionCell,
-    PartitionCellSnapshot, PartitionGrid, PhysicsColumnsSnapshot, SNAPSHOT_FORMAT_VERSION,
-    SimCommand, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TransformSnapshot, TurretColumnsSnapshot,
+    PartitionCellSnapshot, PartitionGrid, PhysicsColumnsSnapshot,
+    SHROUD_GRID_SNAPSHOT_FORMAT_VERSION, SNAPSHOT_FORMAT_VERSION, ShroudGridSnapshot, SimCommand,
+    TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TransformSnapshot, TurretColumnsSnapshot,
+    VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION, VisionColumnsSnapshot,
     WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World, WorldSnapshot,
 };
 
@@ -79,6 +81,24 @@ fn apply_to_world_snapshot(
         items: Vec::new(),
     };
     snap.last_tick_death_events = Vec::new();
+    snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.shroud = ShroudGridSnapshot {
+        format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+        width: 0,
+        height: 0,
+        player_count: 0,
+        unlook_persist_ticks: DEFAULT_UNLOOK_PERSIST_TICKS,
+        next_reveal_id: 1,
+        ally_vision_masks: Vec::new(),
+        statuses: Vec::new(),
+        active_shroud_levels: Vec::new(),
+        temp_reveals: Vec::new(),
+        pending_unlooks: Vec::new(),
+        last_tick_dirty: Vec::new(),
+    };
 }
 
 fn slot_components_mut(
@@ -151,8 +171,8 @@ fn continuation_commands_for_tick(tick: u64) -> Vec<SimCommand> {
 fn p2b_world_snapshot_and_hash_cover_components_and_partition() -> Result<(), String> {
     let world = World::new(7, 4, 1_000);
     let base_snapshot = world.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
-    assert_eq!(base_snapshot.format_version, 11);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 12);
+    assert_eq!(base_snapshot.format_version, 12);
     assert_eq!(
         base_snapshot.components.format_version,
         ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -447,6 +467,12 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Death events: empty.
     expected.extend_from_slice(&[0, 0, 0, 0]);
+    // Vision columns: 1 slot, absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Shroud grid: empty (44B).
+    expected.extend_from_slice(&[0_u8; 12]);
+    expected.extend_from_slice(&[30, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+    expected.extend_from_slice(&[0_u8; 20]);
     // Partition: 1 cell at (0,0) holding entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0, 0, 0, 0]);
@@ -474,7 +500,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 257);
+    assert_eq!(expected.len(), 306);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -504,6 +530,12 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Death events: empty.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    // Vision columns: zero slots.
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]);
+    // Shroud grid: empty (44B).
+    expected_empty.extend_from_slice(&[0_u8; 12]);
+    expected_empty.extend_from_slice(&[30, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+    expected_empty.extend_from_slice(&[0_u8; 20]);
     // Partition: zero cells.
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     // Path grid: empty grid (width 0, height 0, zones_dirty false).
@@ -525,7 +557,7 @@ fn p2b_world_hash_matches_manual_canonical_bytes() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
     expected_empty.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected_empty.len(), 166);
+    assert_eq!(expected_empty.len(), 214);
     let empty = World::new(42, 2, 100);
     assert_ne!(world.hash_state(), empty.hash_state());
     assert_eq!(

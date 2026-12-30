@@ -3,15 +3,18 @@
 
 use lc_math::{Angle, Fixed, FixedVec2, LogicRng};
 use lc_sim::{
-    ArmorId, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION, BrainColumnsSnapshot, DamageableState,
-    EntityArena, EntityColumns, EntityColumnsSnapshot, EntityId, EntityTransform,
-    LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION, LifecycleColumnsSnapshot, LocomotorKind,
-    MotionColumns, MotionColumnsSnapshot, MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
+    ArmorId, BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION, BrainColumnsSnapshot,
+    DEFAULT_UNLOOK_PERSIST_TICKS, DamageableState, EntityArena, EntityColumns,
+    EntityColumnsSnapshot, EntityId, EntityTransform, LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    LifecycleColumnsSnapshot, LocomotorKind, MotionColumns, MotionColumnsSnapshot,
+    MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
     PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionCell, PartitionGrid, PathCell, PathGrid,
     PathOutcome, PathRequest, PathTerrain, Pathfinder, PhysicsColumnsSnapshot,
-    SNAPSHOT_FORMAT_VERSION, SimCommand, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
-    TurretColumnsSnapshot, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World,
-    WorldSnapshot, partition_cell_of,
+    SHROUD_GRID_SNAPSHOT_FORMAT_VERSION, SNAPSHOT_FORMAT_VERSION, ShroudGridSnapshot, SimCommand,
+    TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TurretColumnsSnapshot,
+    VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION, VisionColumnsSnapshot,
+    WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION, WeaponColumnsSnapshot, World, WorldSnapshot,
+    partition_cell_of,
 };
 
 fn health_full() -> Result<DamageableState, String> {
@@ -71,6 +74,24 @@ fn apply_world_parts(
     snap.lifecycles = LifecycleColumnsSnapshot {
         format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None; arena.slot_count()],
+    };
+    snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None; arena.slot_count()],
+    };
+    snap.shroud = ShroudGridSnapshot {
+        format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+        width: 0,
+        height: 0,
+        player_count: 0,
+        unlook_persist_ticks: DEFAULT_UNLOOK_PERSIST_TICKS,
+        next_reveal_id: 1,
+        ally_vision_masks: Vec::new(),
+        statuses: Vec::new(),
+        active_shroud_levels: Vec::new(),
+        temp_reveals: Vec::new(),
+        pending_unlooks: Vec::new(),
+        last_tick_dirty: Vec::new(),
     };
     snap.partition = grid.to_snapshot();
 }
@@ -152,7 +173,7 @@ fn p2f_world_step_tick_phase_six_integrates_active_motions() -> Result<(), Strin
     snap.path_grid = path_grid.to_snapshot();
     snap.pathfinder = pathfinder.to_snapshot();
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 12);
     assert_eq!(world.to_snapshot(), snap);
 
     world.step_tick();
@@ -462,6 +483,24 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
         format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
     };
+    snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    snap.shroud = ShroudGridSnapshot {
+        format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+        width: 0,
+        height: 0,
+        player_count: 0,
+        unlook_persist_ticks: DEFAULT_UNLOOK_PERSIST_TICKS,
+        next_reveal_id: 1,
+        ally_vision_masks: Vec::new(),
+        statuses: Vec::new(),
+        active_shroud_levels: Vec::new(),
+        temp_reveals: Vec::new(),
+        pending_unlooks: Vec::new(),
+        last_tick_dirty: Vec::new(),
+    };
     let mut world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
     assert_eq!(world.to_snapshot(), snap);
     let before = world.hash_state();
@@ -532,6 +571,24 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
     stale_snap.lifecycles = LifecycleColumnsSnapshot {
         format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
+    };
+    stale_snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    stale_snap.shroud = ShroudGridSnapshot {
+        format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+        width: 0,
+        height: 0,
+        player_count: 0,
+        unlook_persist_ticks: DEFAULT_UNLOOK_PERSIST_TICKS,
+        next_reveal_id: 1,
+        ally_vision_masks: Vec::new(),
+        statuses: Vec::new(),
+        active_shroud_levels: Vec::new(),
+        temp_reveals: Vec::new(),
+        pending_unlooks: Vec::new(),
+        last_tick_dirty: Vec::new(),
     };
     let mut stale_world = World::from_snapshot(&stale_snap).map_err(|e| e.to_string())?;
     assert_eq!(stale_world.to_snapshot(), stale_snap);
@@ -615,6 +672,24 @@ fn p2f_world_step_tick_snapshot_continuation_and_stale_motion() -> Result<(), St
     positive_snap.lifecycles = LifecycleColumnsSnapshot {
         format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![None],
+    };
+    positive_snap.vision = VisionColumnsSnapshot {
+        format_version: VISION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
+    positive_snap.shroud = ShroudGridSnapshot {
+        format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+        width: 0,
+        height: 0,
+        player_count: 0,
+        unlook_persist_ticks: DEFAULT_UNLOOK_PERSIST_TICKS,
+        next_reveal_id: 1,
+        ally_vision_masks: Vec::new(),
+        statuses: Vec::new(),
+        active_shroud_levels: Vec::new(),
+        temp_reveals: Vec::new(),
+        pending_unlooks: Vec::new(),
+        last_tick_dirty: Vec::new(),
     };
     let mut positive_world = World::from_snapshot(&positive_snap).map_err(|e| e.to_string())?;
     positive_world.step_tick();
