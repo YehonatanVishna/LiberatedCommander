@@ -8,7 +8,7 @@ authors.workspace = true
 
 [lib]
 name = "lc_gdext"
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [lints]
 workspace = true

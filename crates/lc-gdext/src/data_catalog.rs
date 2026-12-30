@@ -167,3 +167,9 @@ impl DataCatalog {
         }
     }
 }
+
+impl DataCatalog {
+    pub(crate) fn database(&self) -> Option<&GameDatabase> {
+        self.db.as_ref()
+    }
+}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Godot 4 GDExtension entry crate bridging `lc-sim` to Godot nodes.
 
+mod camera_rig;
 mod data_catalog;
 
 use godot::classes::{INode3D, Label3D, Node3D};
@@ -8,6 +9,10 @@ use godot::obj::WithBaseField;
 use godot::prelude::*;
 use lc_sim::World;
 
+pub use camera_rig::{
+    CAMERA_DEGREES_PER_TURN, CameraMapData, CameraPose, CameraRig, CameraRigError, CameraSettings,
+    CameraState, MAX_CAMERA_COORD_ABS, parse_plain_decimal_f64,
+};
 pub use data_catalog::DataCatalog;
 
 struct LiberatedCommanderExtension;

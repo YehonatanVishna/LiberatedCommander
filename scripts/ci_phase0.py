@@ -35,6 +35,7 @@ GODOT_PORT_TEST_MODULES = [
     "tools.asset_gen.tests.godot_port.test_data_tables_exporter",
     "tools.asset_gen.tests.godot_port.test_maps_and_orchestrator_exporters",
     "tools.asset_gen.tests.godot_port.test_phase1_gate_and_lc_data_fixture",
+    "tools.asset_gen.tests.godot_port.test_phase2_camera_gate",
 ]
 
 
@@ -215,6 +216,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         timeout=360,
     )
     check(p_gate.returncode == 0, "Godot Phase 1 exit gate")
+
+    p_cam_gate = run_step(
+        "Godot Phase 2 camera gate",
+        [sys.executable, "scripts/run_godot_phase2_camera_gate.py", "--godot", godot],
+        env,
+        timeout=240,
+    )
+    check(p_cam_gate.returncode == 0, "Godot Phase 2 camera gate")
 
     print("=" * 60)
     if not ok_all:
