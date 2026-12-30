@@ -8,6 +8,7 @@ mod brain;
 mod clock;
 mod combat;
 mod components;
+mod death;
 mod entity;
 mod execution;
 mod locomotor;
@@ -41,6 +42,17 @@ pub use combat::{
 pub use components::{
     ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityColumns, EntityColumnsError,
     EntityColumnsSnapshot, EntitySlotComponentsSnapshot, EntityTransform, TransformSnapshot,
+};
+pub use death::{
+    ActiveDebris, ActiveDebrisSnapshot, DEBRIS_MAX_FORCE_MAG_RAW, DEBRIS_MAX_FORCE_PITCH_RAW,
+    DEBRIS_MAX_LIFETIME_TICKS, DEBRIS_MIN_FORCE_MAG_RAW, DEBRIS_MIN_FORCE_PITCH_RAW,
+    DEBRIS_MIN_LIFETIME_TICKS, DEBRIS_STORE_SNAPSHOT_FORMAT_VERSION, DeathBehavior,
+    DeathBehaviorSnapshot, DeathCleanupReport, DeathCleanupTargets, DeathError, DeathEvent,
+    DeathEventSnapshot, DeathFxKind, DeathOclKind, DebrisId, DebrisModelKind, DebrisStore,
+    DebrisStoreSnapshot, LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION, LifecycleColumns,
+    LifecycleColumnsSnapshot, LifecycleSlotSnapshot, LifecycleState, MAX_ACTIVE_DEBRIS,
+    OCL_GENERIC_DEBRIS_COUNT, advance_death_cleanup, death_events_from_snapshot,
+    death_events_to_snapshot, write_death_events_canonical,
 };
 pub use entity::{
     ArenaError, ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION, EntityArena, EntityArenaSnapshot, EntityId,

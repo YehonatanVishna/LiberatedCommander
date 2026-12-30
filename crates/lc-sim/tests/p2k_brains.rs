@@ -8,9 +8,10 @@ use lc_sim::{
     BrainSlotSnapshot, BrainState, DamageInput, DamageType, DamageableState,
     ENTITY_ARENA_SNAPSHOT_FORMAT_VERSION, ENTITY_COLUMNS_SNAPSHOT_FORMAT_VERSION, EntityArena,
     EntityArenaSnapshot, EntityColumns, EntityColumnsSnapshot, EntityId, EntitySlotSnapshot,
-    EntityTransform, MAX_ENTITY_SLOTS, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION, MotionColumns,
-    MotionColumnsSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid, PhysicsColumns,
-    PhysicsColumnsSnapshot, ProjectileStore, SNAPSHOT_FORMAT_VERSION, SimPoint3,
+    EntityTransform, LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION, LifecycleColumns,
+    LifecycleColumnsSnapshot, MAX_ENTITY_SLOTS, MOTION_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+    MotionColumns, MotionColumnsSnapshot, PHYSICS_COLUMNS_SNAPSHOT_FORMAT_VERSION, PartitionGrid,
+    PhysicsColumns, PhysicsColumnsSnapshot, ProjectileStore, SNAPSHOT_FORMAT_VERSION, SimPoint3,
     TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION, TurretColumns, TurretColumnsSnapshot, TurretConfig,
     TurretMode, TurretState, TurretTarget, UnitKindClass, WEAPON_COLUMNS_SNAPSHOT_FORMAT_VERSION,
     WeaponColumns, WeaponColumnsSnapshot, WeaponKind, WeaponSetState, WeaponSlotIndex, World,
@@ -168,6 +169,7 @@ fn build_engagement_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityI
     snap.projectiles = ProjectileStore::new().to_snapshot();
     snap.turrets = turrets.to_snapshot(&arena);
     snap.brains = brains.to_snapshot(&arena);
+    snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
     snap.partition = partition.to_snapshot();
     Ok((snap, [shooter, enemy, dead_owner]))
 }
@@ -176,8 +178,8 @@ fn build_engagement_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityI
 fn world_brains_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), String> {
     let base = World::new(42, 2, 100);
     let base_snap = base.to_snapshot();
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 10);
-    assert_eq!(base_snap.format_version, 10);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
+    assert_eq!(base_snap.format_version, 11);
     assert_eq!(
         base_snap.brains.format_version,
         BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION
@@ -196,6 +198,9 @@ fn world_brains_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), S
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty projectiles
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty turrets
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty brains
+    expected_empty.extend_from_slice(&[0_u8; 4]); // empty lifecycles
+    expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty debris
+    expected_empty.extend_from_slice(&[0_u8; 4]); // empty death_events
     expected_empty.extend_from_slice(&[0_u8; 4]); // empty partition
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty path_grid
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // empty pathfinder
@@ -208,7 +213,7 @@ fn world_brains_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), S
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // pending commands
     expected_empty.extend_from_slice(&[0_u8; 8]); // applied
     expected_empty.extend_from_slice(&[0_u8; 8]); // rejected
-    assert_eq!(expected_empty.len(), 146);
+    assert_eq!(expected_empty.len(), 166);
     assert_eq!(
         base.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected_empty)
@@ -274,6 +279,7 @@ fn world_brains_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), S
     snap.projectiles = ProjectileStore::new().to_snapshot();
     snap.turrets = TurretColumns::new().to_snapshot(&arena);
     snap.brains = brains.to_snapshot(&arena);
+    snap.lifecycles = LifecycleColumns::new().to_snapshot(&arena);
     snap.partition = partition.to_snapshot();
     let world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
 
@@ -329,6 +335,12 @@ fn world_brains_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), S
     expected.extend_from_slice(&1_u32.to_le_bytes()); // slot 1
     expected.extend_from_slice(&2_u32.to_le_bytes()); // gen 2
     expected.push(0); // slot 1 absent
+    // Lifecycles (6B): len 2 + 2 absent.
+    expected.extend_from_slice(&[2, 0, 0, 0, 0, 0]);
+    // Debris (12B): next_id 1, len 0.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Death events (4B): len 0.
+    expected.extend_from_slice(&[0_u8; 4]);
     // Partition (44B): (0,0) -> [0:1], (1,0) -> [1:2].
     expected.extend_from_slice(&2_u32.to_le_bytes());
     expected.extend_from_slice(&0_i32.to_le_bytes());
@@ -353,7 +365,7 @@ fn world_brains_snapshot_hash_and_exact_manual_canonical_bytes() -> Result<(), S
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 359);
+    assert_eq!(expected.len(), 381);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)
@@ -579,6 +591,10 @@ fn world_brains_snapshot_validation_matrix() -> Result<(), String> {
         slots: vec![None],
     };
     free_snap.partition = PartitionGrid::new().to_snapshot();
+    free_snap.lifecycles = LifecycleColumnsSnapshot {
+        format_version: LIFECYCLE_COLUMNS_SNAPSHOT_FORMAT_VERSION,
+        slots: vec![None],
+    };
     free_snap.brains = BrainColumnsSnapshot {
         format_version: BRAIN_COLUMNS_SNAPSHOT_FORMAT_VERSION,
         slots: vec![Some(BrainSlotSnapshot {

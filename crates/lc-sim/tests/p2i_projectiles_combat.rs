@@ -94,13 +94,14 @@ fn build_combat_world_snapshot(tick: u64) -> Result<(WorldSnapshot, [EntityId; 4
     snap.projectiles = projectiles.to_snapshot();
     snap.turrets = lc_sim::TurretColumns::new().to_snapshot(&arena);
     snap.brains = lc_sim::BrainColumns::new().to_snapshot(&arena);
+    snap.lifecycles = lc_sim::LifecycleColumns::new().to_snapshot(&arena);
     snap.partition = partition.to_snapshot();
     Ok((snap, [shooter, enemy, ally, bystander]))
 }
 
 #[test]
 fn world_projectile_snapshot_roundtrip_and_hash_sensitivity() -> Result<(), String> {
-    assert_eq!(SNAPSHOT_FORMAT_VERSION, 10);
+    assert_eq!(SNAPSHOT_FORMAT_VERSION, 11);
     let empty_world = World::new(42, 2, 100);
     assert!(empty_world.projectiles().is_empty());
     assert_eq!(empty_world.projectiles().len(), 0);
@@ -194,6 +195,9 @@ fn world_canonical_hash_exact_bytes_with_projectile() -> Result<(), String> {
     expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // projectiles
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // turrets
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // brains
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]); // lifecycles
+    expected_empty.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // debris
+    expected_empty.extend_from_slice(&[0, 0, 0, 0]); // death_events
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // partition
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // path_grid
     expected_empty.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0]); // pathfinder
@@ -206,7 +210,7 @@ fn world_canonical_hash_exact_bytes_with_projectile() -> Result<(), String> {
     expected_empty.extend_from_slice(&[0, 0, 0, 0]); // pending commands
     expected_empty.extend_from_slice(&[0_u8; 8]); // applied
     expected_empty.extend_from_slice(&[0_u8; 8]); // rejected
-    assert_eq!(expected_empty.len(), 146);
+    assert_eq!(expected_empty.len(), 166);
     assert_eq!(
         World::new(42, 2, 100).hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected_empty)
@@ -247,6 +251,7 @@ fn world_canonical_hash_exact_bytes_with_projectile() -> Result<(), String> {
     snap.projectiles = projectiles.to_snapshot();
     snap.turrets = lc_sim::TurretColumns::new().to_snapshot(&arena);
     snap.brains = lc_sim::BrainColumns::new().to_snapshot(&arena);
+    snap.lifecycles = lc_sim::LifecycleColumns::new().to_snapshot(&arena);
     snap.partition = partition.to_snapshot();
     let world = World::from_snapshot(&snap).map_err(|e| e.to_string())?;
 
@@ -287,6 +292,12 @@ fn world_canonical_hash_exact_bytes_with_projectile() -> Result<(), String> {
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
     // Brains: 1 slot absent.
     expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Lifecycles: 1 slot absent.
+    expected.extend_from_slice(&[1, 0, 0, 0, 0]);
+    // Debris: empty (next_id 1, len 0).
+    expected.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Death events: empty.
+    expected.extend_from_slice(&[0, 0, 0, 0]);
     // Partition: 1 cell (0,0) with entity 0:1.
     expected.extend_from_slice(&[1, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
@@ -305,7 +316,7 @@ fn world_canonical_hash_exact_bytes_with_projectile() -> Result<(), String> {
     expected.extend_from_slice(&[0, 0, 0, 0]);
     expected.extend_from_slice(&[0_u8; 8]);
     expected.extend_from_slice(&[0_u8; 8]);
-    assert_eq!(expected.len(), 294);
+    assert_eq!(expected.len(), 315);
     assert_eq!(
         world.hash_state(),
         xxhash64(0x4C43_2026_0001_0001, &expected)

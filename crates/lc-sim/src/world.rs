@@ -7,6 +7,11 @@ use serde::{Deserialize, Serialize};
 use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainState};
 use crate::combat::{DamageableState, UnitKindClass, default_armor_table, default_damage_rules};
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
+use crate::death::{
+    DeathCleanupTargets, DeathEvent, DeathEventSnapshot, DebrisStore, DebrisStoreSnapshot,
+    LifecycleColumns, LifecycleColumnsSnapshot, LifecycleState, advance_death_cleanup,
+    death_events_from_snapshot, death_events_to_snapshot, write_death_events_canonical,
+};
 use crate::entity::{EntityArena, EntityArenaSnapshot, EntityId};
 use crate::execution::{
     AutoFireContext, NavContext, advance_auto_fire, apply_brain_path_results,
@@ -59,7 +64,7 @@ pub enum SimCommand {
     SpendCredits { player: u32, cost: u32 },
 }
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 10;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 11;
 pub const MAX_PENDING_COMMANDS: usize = 1_000_000;
 
 /// Serializable snapshot of all mutable `World` state (covers 1:1 what `hash_state` hashes).
@@ -81,6 +86,9 @@ pub struct WorldSnapshot {
     pub projectiles: ProjectileStoreSnapshot,
     pub turrets: TurretColumnsSnapshot,
     pub brains: BrainColumnsSnapshot,
+    pub lifecycles: LifecycleColumnsSnapshot,
+    pub debris: DebrisStoreSnapshot,
+    pub last_tick_death_events: Vec<DeathEventSnapshot>,
     pub partition: PartitionGridSnapshot,
     pub path_grid: PathGridSnapshot,
     pub pathfinder: PathfinderSnapshot,
@@ -116,6 +124,9 @@ pub struct World {
     projectiles: ProjectileStore,
     turrets: TurretColumns,
     brains: BrainColumns,
+    lifecycles: LifecycleColumns,
+    debris: DebrisStore,
+    last_tick_death_events: Vec<DeathEvent>,
     partition: PartitionGrid,
     path_grid: PathGrid,
     pathfinder: Pathfinder,
@@ -144,6 +155,9 @@ impl World {
             projectiles: ProjectileStore::new(),
             turrets: TurretColumns::new(),
             brains: BrainColumns::new(),
+            lifecycles: LifecycleColumns::new(),
+            debris: DebrisStore::new(),
+            last_tick_death_events: Vec::new(),
             partition: PartitionGrid::new(),
             path_grid: PathGrid::empty(),
             pathfinder: Pathfinder::new(),
@@ -238,6 +252,22 @@ impl World {
 
     pub fn brains(&self) -> &BrainColumns {
         &self.brains
+    }
+
+    pub fn entity_lifecycle(&self, id: EntityId) -> Option<&LifecycleState> {
+        self.lifecycles.get(&self.entities, id)
+    }
+
+    pub fn lifecycles(&self) -> &LifecycleColumns {
+        &self.lifecycles
+    }
+
+    pub fn debris(&self) -> &DebrisStore {
+        &self.debris
+    }
+
+    pub fn last_tick_death_events(&self) -> &[DeathEvent] {
+        &self.last_tick_death_events
     }
 
     pub fn partition(&self) -> &PartitionGrid {
@@ -343,6 +373,7 @@ impl World {
             &mut self.components,
             &mut self.partition,
         );
+        let _ = self.debris.advance_physics(Fixed::ZERO);
 
         // Phase 8 (Weapons): tick cooldowns, advance projectiles, and run automatic weapon firing.
         let _ = self.weapons.tick_all_cooldowns(&self.entities);
@@ -379,6 +410,26 @@ impl World {
             |_| AttackerModifiers::default(),
         );
 
+        // Phase 9 (DeathCleanup): process deaths, OCL debris, lifetime expiry, and despawn cleanup.
+        {
+            let mut death_targets = DeathCleanupTargets {
+                entities: &mut self.entities,
+                components: &mut self.components,
+                motions: &mut self.motions,
+                physics: &mut self.physics,
+                weapons: &mut self.weapons,
+                turrets: &mut self.turrets,
+                brains: &mut self.brains,
+                lifecycles: &mut self.lifecycles,
+                partition: &mut self.partition,
+                pathfinder: &mut self.pathfinder,
+                debris: &mut self.debris,
+                death_events: &mut self.last_tick_death_events,
+                rng: &mut self.rng,
+            };
+            let _ = advance_death_cleanup(self.tick, &mut death_targets);
+        }
+
         // Advance logic RNG once per tick so idle ticks also advance deterministic stream state.
         let _ = self.rng.next_u64();
         self.tick = self.tick.wrapping_add(1);
@@ -413,6 +464,9 @@ impl World {
             projectiles: self.projectiles.to_snapshot(),
             turrets: self.turrets.to_snapshot(&self.entities),
             brains: self.brains.to_snapshot(&self.entities),
+            lifecycles: self.lifecycles.to_snapshot(&self.entities),
+            debris: self.debris.to_snapshot(),
+            last_tick_death_events: death_events_to_snapshot(&self.last_tick_death_events),
             partition: self.partition.to_snapshot(),
             path_grid: self.path_grid.to_snapshot(),
             pathfinder: self.pathfinder.to_snapshot(),
@@ -448,6 +502,16 @@ impl World {
             .map_err(|_| SnapshotError("invalid turret columns snapshot"))?;
         let brains = BrainColumns::from_snapshot(&entities, &snap.brains)
             .map_err(|_| SnapshotError("invalid brain columns snapshot"))?;
+        let lifecycles = LifecycleColumns::from_snapshot(&entities, &snap.lifecycles)
+            .map_err(|_| SnapshotError("invalid lifecycle columns snapshot"))?;
+        let debris = DebrisStore::from_snapshot(&snap.debris)
+            .map_err(|_| SnapshotError("invalid debris store snapshot"))?;
+        let last_tick_death_events = death_events_from_snapshot(
+            &entities,
+            snap.treasuries.len(),
+            &snap.last_tick_death_events,
+        )
+        .map_err(|_| SnapshotError("invalid death events snapshot"))?;
         let partition = PartitionGrid::from_snapshot(&snap.partition)
             .map_err(|_| SnapshotError("invalid partition grid snapshot"))?;
         let path_grid = PathGrid::from_snapshot(&snap.path_grid)
@@ -492,6 +556,9 @@ impl World {
             projectiles,
             turrets,
             brains,
+            lifecycles,
+            debris,
+            last_tick_death_events,
             partition,
             path_grid,
             pathfinder,
@@ -510,6 +577,9 @@ impl World {
         self.projectiles.write_canonical(&mut w);
         self.turrets.write_canonical(&self.entities, &mut w);
         self.brains.write_canonical(&self.entities, &mut w);
+        self.lifecycles.write_canonical(&self.entities, &mut w);
+        self.debris.write_canonical(&mut w);
+        write_death_events_canonical(&self.last_tick_death_events, &mut w);
         self.partition.write_canonical(&mut w);
         self.path_grid.write_canonical(&mut w);
         self.pathfinder.write_canonical(&mut w);
