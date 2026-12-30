@@ -19,6 +19,7 @@ use crate::projectile::{
     AttackerModifiers, CombatContext, DamageTargetMeta, FireShotOutcome, FireShotParams,
     ProjectileError, ProjectileStore, SimPoint3, fire_weapon_shot,
 };
+use crate::shroud::ShroudGrid;
 use crate::turret::{TurretColumns, TurretTarget};
 use crate::weapon::{WeaponColumns, WeaponKind, WeaponProfile};
 
@@ -47,6 +48,7 @@ pub struct NavContext<'a> {
     pub components: &'a EntityColumns,
     pub weapons: &'a WeaponColumns,
     pub path_grid: &'a PathGrid,
+    pub shroud: &'a ShroudGrid,
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -71,6 +73,7 @@ pub struct AutoFireContext<'a> {
     pub turrets: &'a TurretColumns,
     pub partition: &'a PartitionGrid,
     pub combat: &'a CombatContext<'a>,
+    pub shroud: &'a ShroudGrid,
     pub max_target_bounding_radius: Fixed,
 }
 
@@ -145,6 +148,12 @@ where
             return None;
         }
         let target_t = ctx.components.transform(ctx.arena, tid)?;
+        if !ctx
+            .shroud
+            .is_position_visible_for_targeting(self_owner, target_t.position())
+        {
+            return None;
+        }
         let profile = ctx
             .weapons
             .get(ctx.arena, id)
@@ -213,9 +222,14 @@ fn preflight_nav(
     }
     for id in ctx.arena.iter_alive() {
         if ctx.components.transform(ctx.arena, id).is_none()
-            || ctx.components.owner(ctx.arena, id).is_none()
             || ctx.components.health(ctx.arena, id).is_none()
         {
+            return Err(ExecutionError::Desynchronized);
+        }
+        let Some(owner) = ctx.components.owner(ctx.arena, id) else {
+            return Err(ExecutionError::Desynchronized);
+        };
+        if !ctx.shroud.is_empty() && owner >= ctx.shroud.player_count() {
             return Err(ExecutionError::Desynchronized);
         }
     }
@@ -678,10 +692,16 @@ where
         let Some(transform) = components.transform(ctx.arena, id) else {
             return Err(ExecutionError::Desynchronized);
         };
-        if components.owner(ctx.arena, id).is_none() || components.health(ctx.arena, id).is_none() {
+        let Some(owner) = components.owner(ctx.arena, id) else {
+            return Err(ExecutionError::Desynchronized);
+        };
+        if components.health(ctx.arena, id).is_none() {
             return Err(ExecutionError::Desynchronized);
         }
         if ctx.partition.cell_of(id) != Some(partition_cell_of(transform.position())) {
+            return Err(ExecutionError::Desynchronized);
+        }
+        if !ctx.shroud.is_empty() && owner >= ctx.shroud.player_count() {
             return Err(ExecutionError::Desynchronized);
         }
         let meta = target_meta(id);
@@ -753,6 +773,12 @@ where
         };
         let t_meta = target_meta(target_id);
         if !profile.can_target_domain(target_t.altitude() > Fixed::ZERO, t_meta.kind) {
+            continue;
+        }
+        if !ctx
+            .shroud
+            .is_position_visible_for_targeting(attacker_owner, target_t.position())
+        {
             continue;
         }
         if !profile.is_position_in_range(
@@ -836,6 +862,7 @@ mod tests {
         PathResult, PathfinderSnapshot,
     };
     use crate::projectile::{MAX_ACTIVE_PROJECTILES, ProjectileSpawnParams};
+    use crate::shroud::{SHROUD_GRID_SNAPSHOT_FORMAT_VERSION, ShroudGridSnapshot};
     use crate::turret::{TurretConfig, TurretMode, TurretState};
     use crate::weapon::{WeaponSetState, WeaponSlotIndex};
 
@@ -845,6 +872,47 @@ mod tests {
 
     fn cell(x: i32, y: i32) -> PathCell {
         PathCell { x, y }
+    }
+
+    fn shroud_grid_from_statuses(
+        width: u32,
+        height: u32,
+        players: u32,
+        statuses: Vec<u8>,
+    ) -> Result<ShroudGrid, String> {
+        let cells = usize::try_from(width)
+            .ok()
+            .and_then(|w| usize::try_from(height).ok().and_then(|h| w.checked_mul(h)))
+            .ok_or_else(|| "invalid grid dimensions".to_string())?;
+        let player_count =
+            usize::try_from(players).map_err(|_| "invalid player count".to_string())?;
+        let total = cells
+            .checked_mul(player_count)
+            .ok_or_else(|| "grid too large".to_string())?;
+        assert_eq!(statuses.len(), total);
+        let mut ally_vision_masks = Vec::with_capacity(player_count);
+        for player in 0..players {
+            ally_vision_masks.push(1_u64 << player);
+        }
+        let snap = ShroudGridSnapshot {
+            format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+            width,
+            height,
+            player_count: players,
+            unlook_persist_ticks: 0,
+            next_reveal_id: 1,
+            ally_vision_masks,
+            statuses,
+            active_shroud_levels: vec![0; total],
+            temp_reveals: Vec::new(),
+            pending_unlooks: Vec::new(),
+            last_tick_dirty: vec![None; player_count],
+        };
+        ShroudGrid::from_snapshot(&snap).map_err(|e| e.to_string())
+    }
+
+    fn plane_index(width: u32, height: u32, player: u32, x: u32, y: u32) -> usize {
+        usize::try_from(player * height * width + y * width + x).unwrap_or(0)
     }
 
     fn all_clear(width: u32, height: u32) -> Result<PathGrid, String> {
@@ -944,6 +1012,7 @@ mod tests {
 
     #[test]
     fn sync_brain_path_requests_preflight_and_brainless_isolation() -> Result<(), String> {
+        let empty_shroud = ShroudGrid::empty();
         assert_eq!(
             ExecutionError::Desynchronized.to_string(),
             "execution columns are out of sync with world state"
@@ -1074,6 +1143,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &wrong_grid,
+            shroud: &empty_shroud,
         };
         assert_eq!(
             sync_brain_path_requests(
@@ -1099,6 +1169,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         assert_eq!(
             sync_brain_path_requests(
@@ -1122,6 +1193,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let report = sync_brain_path_requests(
             &ctx,
@@ -1170,6 +1242,7 @@ mod tests {
     #[test]
     fn sync_brain_path_requests_air_empty_grid_same_cell_and_chase_max_range() -> Result<(), String>
     {
+        let empty_shroud = ShroudGrid::empty();
         let mut arena = EntityArena::new();
         let mut components = EntityColumns::new();
         let mut partition = PartitionGrid::new();
@@ -1254,6 +1327,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let r1 = sync_brain_path_requests(
             &ctx,
@@ -1320,6 +1394,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let r3 = sync_brain_path_requests(
             &ctx_after,
@@ -1451,6 +1526,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let r4 = sync_brain_path_requests(
             &ctx_r4,
@@ -1497,6 +1573,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let r_arrive = sync_brain_path_requests(
             &ctx_arrive,
@@ -1538,6 +1615,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &empty_grid,
+            shroud: &empty_shroud,
         };
         let r5 = sync_brain_path_requests(
             &empty_ctx,
@@ -1586,6 +1664,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &sealed_grid,
+            shroud: &empty_shroud,
         };
         let r_sealed = sync_brain_path_requests(
             &sealed_ctx,
@@ -1611,6 +1690,7 @@ mod tests {
 
     #[test]
     fn sync_brain_path_requests_queue_full_defers_cleanly() -> Result<(), String> {
+        let empty_shroud = ShroudGrid::empty();
         let grid = all_clear(8, 4)?;
         let mut arena = EntityArena::new();
         let mut components = EntityColumns::new();
@@ -1658,6 +1738,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let report = sync_brain_path_requests(
             &ctx,
@@ -1684,6 +1765,7 @@ mod tests {
 
     #[test]
     fn apply_brain_path_results_exact_dest_cap_and_unreachable_stop() -> Result<(), String> {
+        let empty_shroud = ShroudGrid::empty();
         // Part A: Short Found path replaces final cell center with exact dest;
         // Unreachable stops MoveTo and targetless AttackMove, preserves Guard,
         // AttackTarget, and target-engaged AttackMove, leaves brainless result intact,
@@ -1842,6 +1924,7 @@ mod tests {
             components: &components,
             weapons: &weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let report = apply_brain_path_results(
             &ctx,
@@ -2026,6 +2109,7 @@ mod tests {
             components: &zig_components,
             weapons: &zig_weapons,
             path_grid: &zig_grid,
+            shroud: &empty_shroud,
         };
         let zig_report = apply_brain_path_results(
             &zig_ctx,
@@ -2169,6 +2253,7 @@ mod tests {
             components: &zig_components,
             weapons: &zig_weapons,
             path_grid: &zig_grid,
+            shroud: &empty_shroud,
         };
         let zig_sync = sync_brain_path_requests(
             &zig_ctx_mid,
@@ -2221,6 +2306,7 @@ mod tests {
             components: &zig_components,
             weapons: &zig_weapons,
             path_grid: &zig_grid,
+            shroud: &empty_shroud,
         };
         let zig_apply_enter = apply_brain_path_results(
             &zig_ctx_enter,
@@ -2259,6 +2345,7 @@ mod tests {
             components: &zig_components,
             weapons: &zig_weapons,
             path_grid: &zig_grid,
+            shroud: &empty_shroud,
         };
         let zig_apply_tail = apply_brain_path_results(
             &zig_ctx_tail,
@@ -2472,6 +2559,7 @@ mod tests {
             components: &stale_components,
             weapons: &stale_weapons,
             path_grid: &grid,
+            shroud: &empty_shroud,
         };
         let stale_report = apply_brain_path_results(
             &stale_ctx,
@@ -2541,6 +2629,7 @@ mod tests {
 
     #[test]
     fn advance_auto_fire_preflight_gates_and_anti_overkill() -> Result<(), String> {
+        let empty_shroud = ShroudGrid::empty();
         let mut arena = EntityArena::new();
         let mut components = EntityColumns::new();
         let mut partition = PartitionGrid::new();
@@ -2762,6 +2851,7 @@ mod tests {
             turrets: &turrets,
             partition: &partition,
             combat: &combat,
+            shroud: &empty_shroud,
             max_target_bounding_radius: Fixed::ZERO,
         };
         assert_eq!(
@@ -2792,6 +2882,7 @@ mod tests {
             turrets: &turrets,
             partition: &bad_partition,
             combat: &combat,
+            shroud: &empty_shroud,
             max_target_bounding_radius: Fixed::ZERO,
         };
         assert_eq!(
@@ -2820,6 +2911,7 @@ mod tests {
             turrets: &turrets,
             partition: &partition,
             combat: &combat,
+            shroud: &empty_shroud,
             max_target_bounding_radius: Fixed::from_raw(-1),
         };
         assert_eq!(
@@ -2847,6 +2939,7 @@ mod tests {
             turrets: &turrets,
             partition: &partition,
             combat: &combat,
+            shroud: &empty_shroud,
             max_target_bounding_radius: Fixed::ZERO,
         };
         assert_eq!(
@@ -2949,6 +3042,7 @@ mod tests {
 
     #[test]
     fn advance_auto_fire_capacity_deferral_preserves_ammo_and_cooldown() -> Result<(), String> {
+        let empty_shroud = ShroudGrid::empty();
         let mut arena = EntityArena::new();
         let mut components = EntityColumns::new();
         let mut partition = PartitionGrid::new();
@@ -2999,6 +3093,7 @@ mod tests {
             turrets: &turrets,
             partition: &partition,
             combat: &combat,
+            shroud: &empty_shroud,
             max_target_bounding_radius: Fixed::ZERO,
         };
 
@@ -3064,6 +3159,579 @@ mod tests {
                 .map(|s| (s.ammo_in_clip(), s.cooldown_ticks(), s.is_reloading())),
             Some((3, 36, false))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn advance_auto_fire_shroud_gating_blocks_invisible_target_without_side_effects()
+    -> Result<(), String> {
+        let mut arena = EntityArena::new();
+        let mut components = EntityColumns::new();
+        let mut partition = PartitionGrid::new();
+        let shooter = spawn_unit(
+            &mut arena,
+            &mut components,
+            &mut partition,
+            vec2(0, 0),
+            0,
+            0,
+        )?;
+        let enemy = spawn_unit(
+            &mut arena,
+            &mut components,
+            &mut partition,
+            vec2(100 * 65_536, 0),
+            0,
+            1,
+        )?;
+
+        let mut brains = BrainColumns::new();
+        let mut brain = BrainState::new(BrainConfig::default()).map_err(|e| e.to_string())?;
+        brain
+            .set_order(BrainOrder::AttackTarget(enemy))
+            .map_err(|e| e.to_string())?;
+        brains
+            .attach(&arena, shooter, brain)
+            .map_err(|e| e.to_string())?;
+        let mut weapons = WeaponColumns::new();
+        weapons
+            .attach(
+                &arena,
+                shooter,
+                WeaponSetState::primary(WeaponKind::WepCoalitionRifle),
+            )
+            .map_err(|e| e.to_string())?;
+        let turrets = TurretColumns::new();
+        let armor_table = default_armor_table();
+        let damage_rules = default_damage_rules();
+        let combat = CombatContext {
+            armor_table: &armor_table,
+            rules: &damage_rules,
+            tick: 0,
+        };
+
+        let mut fogged_statuses = vec![0_u8; 4 * 4 * 2];
+        fogged_statuses[plane_index(4, 4, 0, 2, 0)] = 1;
+        fogged_statuses[plane_index(4, 4, 1, 2, 0)] = 2;
+        let fogged = shroud_grid_from_statuses(4, 4, 2, fogged_statuses)?;
+        let shrouded = shroud_grid_from_statuses(4, 4, 2, vec![0_u8; 4 * 4 * 2])?;
+        let mut clear_statuses = vec![0_u8; 4 * 4 * 2];
+        clear_statuses[plane_index(4, 4, 0, 2, 0)] = 2;
+        let clear = shroud_grid_from_statuses(4, 4, 2, clear_statuses)?;
+        let mut projectiles = ProjectileStore::new();
+
+        let fogged_ctx = AutoFireContext {
+            arena: &arena,
+            brains: &brains,
+            turrets: &turrets,
+            partition: &partition,
+            combat: &combat,
+            shroud: &fogged,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        let blocked = advance_auto_fire(
+            &fogged_ctx,
+            &mut components,
+            &mut weapons,
+            &mut projectiles,
+            |_| Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+            |_| AttackerModifiers::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(blocked.processed, 1);
+        assert!(blocked.shots.is_empty());
+        assert_eq!(blocked.shots_deferred_capacity, 0);
+        assert_eq!(
+            components
+                .health(&arena, enemy)
+                .map(DamageableState::current_hp)
+                .map(Fixed::to_raw),
+            Some(6_553_600)
+        );
+        assert_eq!(
+            weapons
+                .get(&arena, shooter)
+                .and_then(|ws| ws.slot(WeaponSlotIndex::Primary))
+                .map(|s| (s.ammo_in_clip(), s.cooldown_ticks())),
+            Some((6, 0))
+        );
+        assert!(projectiles.is_empty());
+
+        let shrouded_ctx = AutoFireContext {
+            arena: &arena,
+            brains: &brains,
+            turrets: &turrets,
+            partition: &partition,
+            combat: &combat,
+            shroud: &shrouded,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        let blocked_shrouded = advance_auto_fire(
+            &shrouded_ctx,
+            &mut components,
+            &mut weapons,
+            &mut projectiles,
+            |_| Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+            |_| AttackerModifiers::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(blocked_shrouded.processed, 1);
+        assert!(blocked_shrouded.shots.is_empty());
+        assert_eq!(blocked_shrouded.shots_deferred_capacity, 0);
+        assert_eq!(
+            components
+                .health(&arena, enemy)
+                .map(DamageableState::current_hp)
+                .map(Fixed::to_raw),
+            Some(6_553_600)
+        );
+        assert_eq!(
+            weapons
+                .get(&arena, shooter)
+                .and_then(|ws| ws.slot(WeaponSlotIndex::Primary))
+                .map(|s| (s.ammo_in_clip(), s.cooldown_ticks())),
+            Some((6, 0))
+        );
+        assert!(projectiles.is_empty());
+
+        let clear_ctx = AutoFireContext {
+            arena: &arena,
+            brains: &brains,
+            turrets: &turrets,
+            partition: &partition,
+            combat: &combat,
+            shroud: &clear,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        let fired = advance_auto_fire(
+            &clear_ctx,
+            &mut components,
+            &mut weapons,
+            &mut projectiles,
+            |_| Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+            |_| AttackerModifiers::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(fired.processed, 1);
+        assert_eq!(fired.shots.len(), 1);
+        assert_eq!(fired.shots[0].attacker, shooter);
+        assert_eq!(fired.shots[0].target, enemy);
+        assert_eq!(fired.shots[0].weapon, WeaponKind::WepCoalitionRifle);
+        assert!(matches!(
+            fired.shots[0].outcome,
+            FireShotOutcome::Hitscan(_)
+        ));
+        assert_eq!(
+            components
+                .health(&arena, enemy)
+                .map(DamageableState::current_hp)
+                .map(Fixed::to_raw),
+            Some(5_636_096)
+        );
+        assert_eq!(
+            weapons
+                .get(&arena, shooter)
+                .and_then(|ws| ws.slot(WeaponSlotIndex::Primary))
+                .map(|s| (s.ammo_in_clip(), s.cooldown_ticks())),
+            Some((5, 10))
+        );
+
+        // Projectile weapon: invisible target spawns no projectile; clear target spawns one.
+        let mut p_arena = EntityArena::new();
+        let mut p_components = EntityColumns::new();
+        let mut p_partition = PartitionGrid::new();
+        let p_shooter = spawn_unit(
+            &mut p_arena,
+            &mut p_components,
+            &mut p_partition,
+            vec2(0, 0),
+            0,
+            0,
+        )?;
+        let p_enemy = spawn_unit(
+            &mut p_arena,
+            &mut p_components,
+            &mut p_partition,
+            vec2(100 * 65_536, 0),
+            0,
+            1,
+        )?;
+        let mut p_brains = BrainColumns::new();
+        let mut p_brain = BrainState::new(BrainConfig::default()).map_err(|e| e.to_string())?;
+        p_brain
+            .set_order(BrainOrder::AttackTarget(p_enemy))
+            .map_err(|e| e.to_string())?;
+        p_brains
+            .attach(&p_arena, p_shooter, p_brain)
+            .map_err(|e| e.to_string())?;
+        let mut p_weapons = WeaponColumns::new();
+        p_weapons
+            .attach(
+                &p_arena,
+                p_shooter,
+                WeaponSetState::primary(WeaponKind::WepCoalitionHeliMissile),
+            )
+            .map_err(|e| e.to_string())?;
+        let p_turrets = TurretColumns::new();
+        let mut p_projectiles = ProjectileStore::new();
+        let p_fogged_ctx = AutoFireContext {
+            arena: &p_arena,
+            brains: &p_brains,
+            turrets: &p_turrets,
+            partition: &p_partition,
+            combat: &combat,
+            shroud: &fogged,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        let p_blocked = advance_auto_fire(
+            &p_fogged_ctx,
+            &mut p_components,
+            &mut p_weapons,
+            &mut p_projectiles,
+            |_| Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+            |_| AttackerModifiers::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(p_blocked.processed, 1);
+        assert!(p_blocked.shots.is_empty());
+        assert!(p_projectiles.is_empty());
+        assert_eq!(
+            p_weapons
+                .get(&p_arena, p_shooter)
+                .and_then(|ws| ws.slot(WeaponSlotIndex::Primary))
+                .map(|s| (s.ammo_in_clip(), s.cooldown_ticks())),
+            Some((4, 0))
+        );
+        assert_eq!(
+            p_components
+                .health(&p_arena, p_enemy)
+                .map(DamageableState::current_hp)
+                .map(Fixed::to_raw),
+            Some(6_553_600)
+        );
+
+        let p_clear_ctx = AutoFireContext {
+            arena: &p_arena,
+            brains: &p_brains,
+            turrets: &p_turrets,
+            partition: &p_partition,
+            combat: &combat,
+            shroud: &clear,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        let p_fired = advance_auto_fire(
+            &p_clear_ctx,
+            &mut p_components,
+            &mut p_weapons,
+            &mut p_projectiles,
+            |_| Fixed::ZERO,
+            |_| DamageTargetMeta::default(),
+            |_| AttackerModifiers::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(p_fired.processed, 1);
+        assert_eq!(p_fired.shots.len(), 1);
+        assert_eq!(p_fired.shots[0].weapon, WeaponKind::WepCoalitionHeliMissile);
+        assert!(matches!(
+            p_fired.shots[0].outcome,
+            FireShotOutcome::Projectile(_)
+        ));
+        assert_eq!(p_projectiles.len(), 1);
+        assert_eq!(
+            p_weapons
+                .get(&p_arena, p_shooter)
+                .and_then(|ws| ws.slot(WeaponSlotIndex::Primary))
+                .map(|s| (s.ammo_in_clip(), s.cooldown_ticks())),
+            Some((3, 36))
+        );
+        assert_eq!(
+            p_components
+                .health(&p_arena, p_enemy)
+                .map(DamageableState::current_hp)
+                .map(Fixed::to_raw),
+            Some(6_553_600)
+        );
+
+        let components_snapshot = components.to_snapshot();
+        let components_bytes_before = components_bytes(&components);
+        let weapons_snapshot = weapons.to_snapshot(&arena);
+        let weapons_bytes_before = weapons_bytes(&weapons, &arena);
+        let projectiles_snapshot = projectiles.to_snapshot();
+        let projectiles_bytes_before = projectiles_bytes(&projectiles);
+
+        let one_player = shroud_grid_from_statuses(4, 4, 1, vec![2_u8; 4 * 4])?;
+        let bad_ctx = AutoFireContext {
+            arena: &arena,
+            brains: &brains,
+            turrets: &turrets,
+            partition: &partition,
+            combat: &combat,
+            shroud: &one_player,
+            max_target_bounding_radius: Fixed::ZERO,
+        };
+        assert_eq!(
+            advance_auto_fire(
+                &bad_ctx,
+                &mut components,
+                &mut weapons,
+                &mut projectiles,
+                |_| Fixed::ZERO,
+                |_| DamageTargetMeta::default(),
+                |_| AttackerModifiers::default(),
+            ),
+            Err(ExecutionError::Desynchronized)
+        );
+        assert_eq!(components.to_snapshot(), components_snapshot);
+        assert_eq!(components_bytes(&components), components_bytes_before);
+        assert_eq!(weapons.to_snapshot(&arena), weapons_snapshot);
+        assert_eq!(weapons_bytes(&weapons, &arena), weapons_bytes_before);
+        assert_eq!(projectiles.to_snapshot(), projectiles_snapshot);
+        assert_eq!(projectiles_bytes(&projectiles), projectiles_bytes_before);
+        Ok(())
+    }
+
+    #[test]
+    fn sync_and_apply_brain_path_requests_shroud_gate_chase_targets_and_preflight()
+    -> Result<(), String> {
+        let mut arena = EntityArena::new();
+        let mut components = EntityColumns::new();
+        let mut partition = PartitionGrid::new();
+        let shooter = spawn_unit(
+            &mut arena,
+            &mut components,
+            &mut partition,
+            path_cell_center(cell(0, 0)),
+            0,
+            0,
+        )?;
+        let enemy_pos = FixedVec2::new(Fixed::from_int(500), Fixed::ZERO);
+        let enemy = spawn_unit(&mut arena, &mut components, &mut partition, enemy_pos, 0, 1)?;
+
+        let mut weapons = WeaponColumns::new();
+        weapons
+            .attach(
+                &arena,
+                shooter,
+                WeaponSetState::primary(WeaponKind::WepCoalitionRifle),
+            )
+            .map_err(|e| e.to_string())?;
+        let mut motions = MotionColumns::new();
+        motions
+            .attach(
+                &arena,
+                shooter,
+                MotionState::new(LocomotorKind::Tank, Vec::new()).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+        let mut brains = BrainColumns::new();
+        brains
+            .attach(
+                &arena,
+                shooter,
+                BrainState::from_parts(
+                    BrainConfig::default(),
+                    BrainOrder::AttackTarget(enemy),
+                    None,
+                )
+                .map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+
+        let mut fogged_statuses = vec![0_u8; 16 * 2 * 2];
+        fogged_statuses[plane_index(16, 2, 0, 12, 0)] = 1;
+        let fogged = shroud_grid_from_statuses(16, 2, 2, fogged_statuses)?;
+        let mut clear_statuses = vec![0_u8; 16 * 2 * 2];
+        clear_statuses[plane_index(16, 2, 0, 12, 0)] = 2;
+        let clear = shroud_grid_from_statuses(16, 2, 2, clear_statuses)?;
+        let path_grid = PathGrid::empty();
+        let mut pathfinder = Pathfinder::new();
+
+        let fogged_ctx = NavContext {
+            arena: &arena,
+            components: &components,
+            weapons: &weapons,
+            path_grid: &path_grid,
+            shroud: &fogged,
+        };
+        let blocked = sync_brain_path_requests(
+            &fogged_ctx,
+            &mut brains,
+            &mut motions,
+            &mut pathfinder,
+            |_| Fixed::ZERO,
+            |_| UnitKindClass::Other,
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(blocked.processed, 1);
+        assert_eq!(blocked.requests_enqueued, 0);
+        assert_eq!(blocked.direct_routes_set, 0);
+        assert_eq!(blocked.paths_cleared, 0);
+        assert_eq!(
+            motions.get(&arena, shooter).map(MotionState::waypoints),
+            Some([].as_slice())
+        );
+
+        let clear_ctx = NavContext {
+            arena: &arena,
+            components: &components,
+            weapons: &weapons,
+            path_grid: &path_grid,
+            shroud: &clear,
+        };
+        let routed = sync_brain_path_requests(
+            &clear_ctx,
+            &mut brains,
+            &mut motions,
+            &mut pathfinder,
+            |_| Fixed::ZERO,
+            |_| UnitKindClass::Other,
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(routed.processed, 1);
+        assert_eq!(routed.requests_enqueued, 0);
+        assert_eq!(routed.direct_routes_set, 1);
+        let waypoints = motions
+            .get(&arena, shooter)
+            .map(MotionState::waypoints)
+            .unwrap_or(&[]);
+        assert_eq!(waypoints.len(), 1);
+        assert_eq!(waypoints.first(), Some(&enemy_pos));
+
+        // Apply path results: fogged target discards the result and clears waypoints;
+        // clear target applies the tightened path with the exact enemy destination.
+        let mut apply_grid = all_clear(64, 4)?;
+        let mut apply_pathfinder = Pathfinder::new();
+        apply_pathfinder
+            .enqueue(
+                &apply_grid,
+                PathRequest {
+                    unit_id: shooter,
+                    start: cell(0, 0),
+                    goal: cell(50, 0),
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        let _ = apply_pathfinder
+            .process_tick(&mut apply_grid, MAX_EXPANSIONS_PER_TICK)
+            .map_err(|e| e.to_string())?;
+        assert!(apply_pathfinder.result(shooter).is_some());
+        motions
+            .set_waypoints(&arena, shooter, vec![path_cell_center(cell(1, 0))])
+            .map_err(|e| e.to_string())?;
+        let apply_fogged_ctx = NavContext {
+            arena: &arena,
+            components: &components,
+            weapons: &weapons,
+            path_grid: &apply_grid,
+            shroud: &fogged,
+        };
+        let fogged_apply = apply_brain_path_results(
+            &apply_fogged_ctx,
+            &mut brains,
+            &mut motions,
+            &mut apply_pathfinder,
+            |_| Fixed::ZERO,
+            |_| UnitKindClass::Other,
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(fogged_apply.applied_found, 0);
+        assert_eq!(fogged_apply.applied_unreachable, 0);
+        assert!(apply_pathfinder.result(shooter).is_none());
+        assert_eq!(
+            motions.get(&arena, shooter).map(MotionState::waypoints),
+            Some([].as_slice())
+        );
+
+        apply_pathfinder
+            .enqueue(
+                &apply_grid,
+                PathRequest {
+                    unit_id: shooter,
+                    start: cell(0, 0),
+                    goal: cell(50, 0),
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        let _ = apply_pathfinder
+            .process_tick(&mut apply_grid, MAX_EXPANSIONS_PER_TICK)
+            .map_err(|e| e.to_string())?;
+        assert!(apply_pathfinder.result(shooter).is_some());
+        let apply_clear_ctx = NavContext {
+            arena: &arena,
+            components: &components,
+            weapons: &weapons,
+            path_grid: &apply_grid,
+            shroud: &clear,
+        };
+        let clear_apply = apply_brain_path_results(
+            &apply_clear_ctx,
+            &mut brains,
+            &mut motions,
+            &mut apply_pathfinder,
+            |_| Fixed::ZERO,
+            |_| UnitKindClass::Other,
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(clear_apply.applied_found, 1);
+        assert_eq!(clear_apply.applied_unreachable, 0);
+        assert!(apply_pathfinder.result(shooter).is_none());
+        let apply_waypoints = motions
+            .get(&arena, shooter)
+            .map(MotionState::waypoints)
+            .unwrap_or(&[]);
+        assert!(!apply_waypoints.is_empty());
+        assert_eq!(apply_waypoints.last(), Some(&enemy_pos));
+
+        let one_player = shroud_grid_from_statuses(16, 2, 1, vec![2_u8; 16 * 2])?;
+        let motions_snapshot = motions.to_snapshot(&arena);
+        let motions_bytes_before = motion_bytes(&motions, &arena);
+        let pathfinder_snapshot = pathfinder.to_snapshot();
+        let pathfinder_bytes_before = pathfinder_bytes(&pathfinder);
+        let brains_snapshot = brains.to_snapshot(&arena);
+        let bad_ctx = NavContext {
+            arena: &arena,
+            components: &components,
+            weapons: &weapons,
+            path_grid: &path_grid,
+            shroud: &one_player,
+        };
+        assert_eq!(
+            sync_brain_path_requests(
+                &bad_ctx,
+                &mut brains,
+                &mut motions,
+                &mut pathfinder,
+                |_| Fixed::ZERO,
+                |_| UnitKindClass::Other,
+            ),
+            Err(ExecutionError::Desynchronized)
+        );
+        assert_eq!(motions.to_snapshot(&arena), motions_snapshot);
+        assert_eq!(motion_bytes(&motions, &arena), motions_bytes_before);
+        assert_eq!(pathfinder.to_snapshot(), pathfinder_snapshot);
+        assert_eq!(pathfinder_bytes(&pathfinder), pathfinder_bytes_before);
+        assert_eq!(brains.to_snapshot(&arena), brains_snapshot);
+
+        assert_eq!(
+            apply_brain_path_results(
+                &bad_ctx,
+                &mut brains,
+                &mut motions,
+                &mut pathfinder,
+                |_| Fixed::ZERO,
+                |_| UnitKindClass::Other,
+            ),
+            Err(ExecutionError::Desynchronized)
+        );
+        assert_eq!(motions.to_snapshot(&arena), motions_snapshot);
+        assert_eq!(motion_bytes(&motions, &arena), motions_bytes_before);
+        assert_eq!(pathfinder.to_snapshot(), pathfinder_snapshot);
+        assert_eq!(pathfinder_bytes(&pathfinder), pathfinder_bytes_before);
+        assert_eq!(brains.to_snapshot(&arena), brains_snapshot);
         Ok(())
     }
 }

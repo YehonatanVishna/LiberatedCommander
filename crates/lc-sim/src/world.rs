@@ -5,7 +5,7 @@ use lc_data::MapData;
 use lc_math::{CanonicalWriter, Fixed, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
-use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainState};
+use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainContext, BrainState};
 use crate::combat::{DamageableState, UnitKindClass, default_armor_table, default_damage_rules};
 use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
 use crate::death::{
@@ -359,20 +359,25 @@ impl World {
         }
 
         // Phase 5 (UnitAi): advance brains, sync/service/apply pathfinding, and advance turrets.
-        let _ = self.brains.advance_all(
-            &self.entities,
-            &self.components,
-            &self.partition,
-            &self.weapons,
-            &mut self.turrets,
-            |_| UnitKindClass::Other,
-        );
+        {
+            let brain_ctx = BrainContext {
+                arena: &self.entities,
+                components: &self.components,
+                partition: &self.partition,
+                weapons: &self.weapons,
+                shroud: &self.shroud,
+            };
+            let _ = self
+                .brains
+                .advance_all(&brain_ctx, &mut self.turrets, |_| UnitKindClass::Other);
+        }
         {
             let nav_ctx = NavContext {
                 arena: &self.entities,
                 components: &self.components,
                 weapons: &self.weapons,
                 path_grid: &self.path_grid,
+                shroud: &self.shroud,
             };
             let _ = sync_brain_path_requests(
                 &nav_ctx,
@@ -392,6 +397,7 @@ impl World {
                 components: &self.components,
                 weapons: &self.weapons,
                 path_grid: &self.path_grid,
+                shroud: &self.shroud,
             };
             let _ = apply_brain_path_results(
                 &nav_ctx,
@@ -439,6 +445,7 @@ impl World {
             turrets: &self.turrets,
             partition: &self.partition,
             combat: &combat_ctx,
+            shroud: &self.shroud,
             max_target_bounding_radius: Fixed::ZERO,
         };
         let _ = advance_auto_fire(

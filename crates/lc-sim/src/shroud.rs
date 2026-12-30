@@ -1057,6 +1057,12 @@ impl ShroudGrid {
         self.status_at_world(player, position) != ShroudStatus::Shrouded
     }
 
+    /// Returns true when `position` is visible for targeting by `player` (a `Clear`
+    /// shroud cell), or when this grid is empty (no shroud configured).
+    pub fn is_position_visible_for_targeting(&self, player: u32, position: FixedVec2) -> bool {
+        self.is_empty() || self.is_position_clear(player, position)
+    }
+
     pub fn is_rect_clear(&self, player: u32, min_cell: ShroudCell, max_cell: ShroudCell) -> bool {
         if self.is_empty()
             || player >= self.player_count
@@ -2563,6 +2569,59 @@ mod tests {
         exp.extend_from_slice(&0_u32.to_le_bytes());
         exp.push(0);
         assert_eq!(pop_w.as_slice(), exp.as_slice());
+        Ok(())
+    }
+
+    #[test]
+    fn target_visibility_helper_empty_clear_fogged_and_bounds() -> Result<(), String> {
+        let empty = ShroudGrid::empty();
+        assert!(empty.is_position_visible_for_targeting(0, FixedVec2::ZERO));
+        assert!(empty.is_position_visible_for_targeting(
+            99,
+            FixedVec2::new(Fixed::from_raw(i32::MIN), Fixed::from_raw(i32::MAX))
+        ));
+
+        let arena = EntityArena::new();
+        let components = EntityColumns::new();
+        let mut vision = VisionColumns::new();
+        let mut grid = ShroudGrid::new(4, 4, 2).map_err(|e| e.to_string())?;
+        grid.add_temp_reveal(ShroudCell { x: 1, y: 1 }, 1, 0b01, 1)
+            .map_err(|e| e.to_string())?;
+        grid.add_temp_reveal(ShroudCell { x: 3, y: 3 }, 1, 0b10, 1)
+            .map_err(|e| e.to_string())?;
+        advance_shroud(&arena, &components, &mut vision, &mut grid).map_err(|e| e.to_string())?;
+        let center = shroud_cell_center(ShroudCell { x: 1, y: 1 });
+        let p1_center = shroud_cell_center(ShroudCell { x: 3, y: 3 });
+        assert_eq!(
+            grid.cell_status(0, ShroudCell { x: 1, y: 1 }),
+            ShroudStatus::Clear
+        );
+        assert_eq!(
+            grid.cell_status(1, ShroudCell { x: 1, y: 1 }),
+            ShroudStatus::Shrouded
+        );
+        assert!(grid.is_position_visible_for_targeting(0, center));
+        assert!(!grid.is_position_visible_for_targeting(1, center));
+        assert!(grid.is_position_visible_for_targeting(1, p1_center));
+        assert!(!grid.is_position_visible_for_targeting(0, p1_center));
+        assert!(!grid.is_position_visible_for_targeting(
+            0,
+            FixedVec2::new(Fixed::from_int(10_000), Fixed::ZERO)
+        ));
+        assert!(!grid.is_position_visible_for_targeting(99, center));
+
+        advance_shroud(&arena, &components, &mut vision, &mut grid).map_err(|e| e.to_string())?;
+        assert_eq!(
+            grid.cell_status(0, ShroudCell { x: 1, y: 1 }),
+            ShroudStatus::Fogged
+        );
+        assert_eq!(
+            grid.cell_status(1, ShroudCell { x: 3, y: 3 }),
+            ShroudStatus::Fogged
+        );
+        assert!(!grid.is_position_visible_for_targeting(0, center));
+        assert!(!grid.is_position_visible_for_targeting(1, p1_center));
+        assert!(!grid.is_position_visible_for_targeting(99, center));
         Ok(())
     }
 }

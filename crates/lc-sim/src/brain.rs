@@ -12,6 +12,7 @@ use crate::partition::{
     MAX_PARTITION_CELL, MIN_PARTITION_CELL, PARTITION_CELL_SIZE_RAW, PartitionCell, PartitionGrid,
     partition_cell_of,
 };
+use crate::shroud::ShroudGrid;
 use crate::turret::{TurretColumns, TurretState, TurretTarget};
 use crate::weapon::{WeaponColumns, WeaponKind, WeaponSlotIndex, WeaponSlotState};
 
@@ -224,6 +225,15 @@ pub struct TargetQuery {
     pub weapon: WeaponKind,
 }
 
+#[derive(Copy, Clone, Debug)]
+pub struct BrainContext<'a> {
+    pub arena: &'a EntityArena,
+    pub components: &'a EntityColumns,
+    pub partition: &'a PartitionGrid,
+    pub weapons: &'a WeaponColumns,
+    pub shroud: &'a ShroudGrid,
+}
+
 fn valid_entity_id_bounds(id: EntityId) -> bool {
     usize::try_from(id.slot()).is_ok_and(|s| s < MAX_ENTITY_SLOTS) && id.generation() >= 1
 }
@@ -278,6 +288,7 @@ pub fn acquire_nearest_enemy<F>(
     arena: &EntityArena,
     components: &EntityColumns,
     partition: &PartitionGrid,
+    shroud: &ShroudGrid,
     mut target_kind: F,
 ) -> Result<Option<EntityId>, BrainError>
 where
@@ -295,6 +306,9 @@ where
     let attacker_owner = components
         .owner(arena, query.attacker)
         .ok_or(BrainError::Desynchronized)?;
+    if !shroud.is_empty() && attacker_owner >= shroud.player_count() {
+        return Err(BrainError::Desynchronized);
+    }
     let (min_cell, max_cell) = clamped_search_cells(query.search_origin, query.search_radius);
     let candidates = partition.query_cells(min_cell, max_cell);
     let radius_sq = radius_sq_u128(query.search_radius);
@@ -311,6 +325,9 @@ where
         let cand_owner = components
             .owner(arena, cand)
             .ok_or(BrainError::Desynchronized)?;
+        if !shroud.is_empty() && cand_owner >= shroud.player_count() {
+            return Err(BrainError::Desynchronized);
+        }
         let cand_transform = components
             .transform(arena, cand)
             .ok_or(BrainError::Desynchronized)?;
@@ -318,6 +335,9 @@ where
             .health(arena, cand)
             .ok_or(BrainError::Desynchronized)?;
         if cand_owner == attacker_owner || cand_health.is_effectively_dead() {
+            continue;
+        }
+        if !shroud.is_position_visible_for_targeting(attacker_owner, cand_transform.position()) {
             continue;
         }
         if !profile.can_target_domain(cand_transform.altitude() > Fixed::ZERO, target_kind(cand)) {
@@ -510,16 +530,17 @@ impl BrainColumns {
 
     pub fn advance_all<F>(
         &mut self,
-        arena: &EntityArena,
-        components: &EntityColumns,
-        partition: &PartitionGrid,
-        weapons: &WeaponColumns,
+        ctx: &BrainContext<'_>,
         turrets: &mut TurretColumns,
         mut target_kind: F,
     ) -> Result<u32, BrainError>
     where
         F: FnMut(EntityId) -> UnitKindClass,
     {
+        let arena = ctx.arena;
+        let components = ctx.components;
+        let partition = ctx.partition;
+        let weapons = ctx.weapons;
         if self.slots.len() != arena.slot_count()
             || components.slot_count() != arena.slot_count()
             || partition.len() != arena.live_count()
@@ -533,7 +554,13 @@ impl BrainColumns {
             let Some(transform) = components.transform(arena, id) else {
                 return Err(BrainError::Desynchronized);
             };
-            if components.owner(arena, id).is_none() || components.health(arena, id).is_none() {
+            let Some(owner) = components.owner(arena, id) else {
+                return Err(BrainError::Desynchronized);
+            };
+            if components.health(arena, id).is_none() {
+                return Err(BrainError::Desynchronized);
+            }
+            if !ctx.shroud.is_empty() && owner >= ctx.shroud.player_count() {
                 return Err(BrainError::Desynchronized);
             }
             if partition.cell_of(id) != Some(partition_cell_of(transform.position())) {
@@ -583,6 +610,12 @@ impl BrainColumns {
                     return None;
                 }
                 let t_transform = components.transform(arena, tid)?;
+                if !ctx
+                    .shroud
+                    .is_position_visible_for_targeting(self_owner, t_transform.position())
+                {
+                    return None;
+                }
                 if let Some(wep) = active_weapon
                     && !wep
                         .profile()
@@ -628,6 +661,7 @@ impl BrainColumns {
                             arena,
                             components,
                             partition,
+                            ctx.shroud,
                             &mut target_kind,
                         )?;
                     }
@@ -656,6 +690,7 @@ impl BrainColumns {
                             arena,
                             components,
                             partition,
+                            ctx.shroud,
                             &mut target_kind,
                         )?;
                     }
@@ -689,6 +724,7 @@ impl BrainColumns {
                             arena,
                             components,
                             partition,
+                            ctx.shroud,
                             &mut target_kind,
                         )?;
                     }
@@ -934,12 +970,71 @@ mod tests {
     };
     use crate::components::EntityTransform;
     use crate::entity::{EntityArenaSnapshot, EntitySlotSnapshot};
+    use crate::shroud::{SHROUD_GRID_SNAPSHOT_FORMAT_VERSION, ShroudGridSnapshot};
     use crate::turret::TurretConfig;
     use crate::weapon::WeaponSetState;
-    use lc_math::Angle;
+    use lc_math::{Angle, CanonicalWriter};
+
+    static EMPTY_SHROUD: ShroudGrid = ShroudGrid::empty();
+
+    fn shroud_grid_from_statuses(
+        width: u32,
+        height: u32,
+        players: u32,
+        statuses: Vec<u8>,
+    ) -> Result<ShroudGrid, String> {
+        let cells = usize::try_from(width)
+            .ok()
+            .and_then(|w| usize::try_from(height).ok().and_then(|h| w.checked_mul(h)))
+            .ok_or_else(|| "invalid grid dimensions".to_string())?;
+        let player_count =
+            usize::try_from(players).map_err(|_| "invalid player count".to_string())?;
+        let total = cells
+            .checked_mul(player_count)
+            .ok_or_else(|| "grid too large".to_string())?;
+        assert_eq!(statuses.len(), total);
+        let mut ally_vision_masks = Vec::with_capacity(player_count);
+        for player in 0..players {
+            ally_vision_masks.push(1_u64 << player);
+        }
+        let snap = ShroudGridSnapshot {
+            format_version: SHROUD_GRID_SNAPSHOT_FORMAT_VERSION,
+            width,
+            height,
+            player_count: players,
+            unlook_persist_ticks: 0,
+            next_reveal_id: 1,
+            ally_vision_masks,
+            statuses,
+            active_shroud_levels: vec![0; total],
+            temp_reveals: Vec::new(),
+            pending_unlooks: Vec::new(),
+            last_tick_dirty: vec![None; player_count],
+        };
+        ShroudGrid::from_snapshot(&snap).map_err(|e| e.to_string())
+    }
+
+    fn plane_index(width: u32, height: u32, player: u32, x: u32, y: u32) -> usize {
+        usize::try_from(player * height * width + y * width + x).unwrap_or(0)
+    }
 
     fn vec2_raw(x: i32, y: i32) -> FixedVec2 {
         FixedVec2::new(Fixed::from_raw(x), Fixed::from_raw(y))
+    }
+
+    fn test_ctx<'a>(
+        arena: &'a EntityArena,
+        components: &'a EntityColumns,
+        partition: &'a PartitionGrid,
+        weapons: &'a WeaponColumns,
+    ) -> BrainContext<'a> {
+        BrainContext {
+            arena,
+            components,
+            partition,
+            weapons,
+            shroud: &EMPTY_SHROUD,
+        }
     }
 
     fn spawn_unit(
@@ -1195,7 +1290,7 @@ mod tests {
             search_radius: Fixed::from_raw(3_500_000),
             weapon: WeaponKind::WepCoalitionRifle,
         };
-        let got = acquire_nearest_enemy(&q_rifle, &arena, &comps, &grid, |id| {
+        let got = acquire_nearest_enemy(&q_rifle, &arena, &comps, &grid, &EMPTY_SHROUD, |id| {
             if id == airborne_inf {
                 UnitKindClass::Infantry
             } else {
@@ -1213,7 +1308,7 @@ mod tests {
             search_radius: Fixed::from_raw(3_400_000),
             weapon: WeaponKind::WepCoalitionRifle,
         };
-        let tied = acquire_nearest_enemy(&q_tie, &arena, &comps, &grid, |id| {
+        let tied = acquire_nearest_enemy(&q_tie, &arena, &comps, &grid, &EMPTY_SHROUD, |id| {
             if id == airborne_inf {
                 UnitKindClass::Infantry
             } else {
@@ -1228,7 +1323,7 @@ mod tests {
             weapon: WeaponKind::WepCoalitionSam,
             ..q_rifle
         };
-        let got_sam = acquire_nearest_enemy(&q_sam, &arena, &comps, &grid, |id| {
+        let got_sam = acquire_nearest_enemy(&q_sam, &arena, &comps, &grid, &EMPTY_SHROUD, |id| {
             if id == airborne_inf {
                 UnitKindClass::Infantry
             } else {
@@ -1269,16 +1364,26 @@ mod tests {
             ..q_alt_rifle
         };
         assert_eq!(
-            acquire_nearest_enemy(&q_alt_rifle, &alt_arena, &alt_comps, &alt_grid, |_| {
-                UnitKindClass::Infantry
-            })
+            acquire_nearest_enemy(
+                &q_alt_rifle,
+                &alt_arena,
+                &alt_comps,
+                &alt_grid,
+                &EMPTY_SHROUD,
+                |_| { UnitKindClass::Infantry }
+            )
             .map_err(|e| e.to_string())?,
             None
         );
         assert_eq!(
-            acquire_nearest_enemy(&q_alt_sam, &alt_arena, &alt_comps, &alt_grid, |_| {
-                UnitKindClass::Infantry
-            })
+            acquire_nearest_enemy(
+                &q_alt_sam,
+                &alt_arena,
+                &alt_comps,
+                &alt_grid,
+                &EMPTY_SHROUD,
+                |_| { UnitKindClass::Infantry }
+            )
             .map_err(|e| e.to_string())?,
             Some(alt_one)
         );
@@ -1291,9 +1396,14 @@ mod tests {
             1,
         )?;
         assert_eq!(
-            acquire_nearest_enemy(&q_alt_rifle, &alt_arena, &alt_comps, &alt_grid, |_| {
-                UnitKindClass::Infantry
-            })
+            acquire_nearest_enemy(
+                &q_alt_rifle,
+                &alt_arena,
+                &alt_comps,
+                &alt_grid,
+                &EMPTY_SHROUD,
+                |_| { UnitKindClass::Infantry }
+            )
             .map_err(|e| e.to_string())?,
             Some(alt_zero)
         );
@@ -1304,7 +1414,9 @@ mod tests {
             ..q_rifle
         };
         assert_eq!(
-            acquire_nearest_enemy(&q_neg, &arena, &comps, &grid, |_| UnitKindClass::Other),
+            acquire_nearest_enemy(&q_neg, &arena, &comps, &grid, &EMPTY_SHROUD, |_| {
+                UnitKindClass::Other
+            }),
             Err(BrainError::InvalidConfig)
         );
         let q_dead = TargetQuery {
@@ -1312,19 +1424,21 @@ mod tests {
             ..q_rifle
         };
         assert_eq!(
-            acquire_nearest_enemy(&q_dead, &arena, &comps, &grid, |_| UnitKindClass::Other),
+            acquire_nearest_enemy(&q_dead, &arena, &comps, &grid, &EMPTY_SHROUD, |_| {
+                UnitKindClass::Other
+            }),
             Err(BrainError::InvalidEntity)
         );
         let empty_grid = PartitionGrid::new();
         assert_eq!(
-            acquire_nearest_enemy(&q_rifle, &arena, &comps, &empty_grid, |_| {
+            acquire_nearest_enemy(&q_rifle, &arena, &comps, &empty_grid, &EMPTY_SHROUD, |_| {
                 UnitKindClass::Other
             }),
             Err(BrainError::Desynchronized)
         );
         let empty_comps = EntityColumns::new();
         assert_eq!(
-            acquire_nearest_enemy(&q_rifle, &arena, &empty_comps, &grid, |_| {
+            acquire_nearest_enemy(&q_rifle, &arena, &empty_comps, &grid, &EMPTY_SHROUD, |_| {
                 UnitKindClass::Other
             }),
             Err(BrainError::Desynchronized)
@@ -1485,9 +1599,11 @@ mod tests {
         let before_turrets = turrets.clone();
         let bad_grid = PartitionGrid::new();
         assert_eq!(
-            brains.advance_all(&arena, &comps, &bad_grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            }),
+            brains.advance_all(
+                &test_ctx(&arena, &comps, &bad_grid, &weapons),
+                &mut turrets,
+                |_| { UnitKindClass::Other }
+            ),
             Err(BrainError::Desynchronized)
         );
         let mut wrong_cell_grid = PartitionGrid::new();
@@ -1502,10 +1618,7 @@ mod tests {
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.advance_all(
-                &arena,
-                &comps,
-                &wrong_cell_grid,
-                &weapons,
+                &test_ctx(&arena, &comps, &wrong_cell_grid, &weapons),
                 &mut turrets,
                 |_| UnitKindClass::Other
             ),
@@ -1514,15 +1627,19 @@ mod tests {
         let empty_arena = EntityArena::new();
         let empty_comps = EntityColumns::new();
         assert_eq!(
-            brains.advance_all(&empty_arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            }),
+            brains.advance_all(
+                &test_ctx(&empty_arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| { UnitKindClass::Other }
+            ),
             Err(BrainError::Desynchronized)
         );
         assert_eq!(
-            brains.advance_all(&arena, &empty_comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            }),
+            brains.advance_all(
+                &test_ctx(&arena, &empty_comps, &grid, &weapons),
+                &mut turrets,
+                |_| { UnitKindClass::Other }
+            ),
             Err(BrainError::Desynchronized)
         );
         let mut big_arena = EntityArena::new();
@@ -1549,9 +1666,11 @@ mod tests {
             .map_err(|e| e.to_string())?;
         assert!(big_weapons.slot_count() > arena.slot_count());
         assert_eq!(
-            brains.advance_all(&arena, &comps, &grid, &big_weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            }),
+            brains.advance_all(
+                &test_ctx(&arena, &comps, &grid, &big_weapons),
+                &mut turrets,
+                |_| { UnitKindClass::Other }
+            ),
             Err(BrainError::Desynchronized)
         );
         let mut big_turrets = TurretColumns::new();
@@ -1565,9 +1684,11 @@ mod tests {
         assert!(big_turrets.slot_count() > arena.slot_count());
         let before_big_turrets = big_turrets.clone();
         assert_eq!(
-            brains.advance_all(&arena, &comps, &grid, &weapons, &mut big_turrets, |_| {
-                UnitKindClass::Other
-            }),
+            brains.advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut big_turrets,
+                |_| { UnitKindClass::Other }
+            ),
             Err(BrainError::Desynchronized)
         );
         assert_eq!(big_turrets, before_big_turrets);
@@ -1585,10 +1706,7 @@ mod tests {
         assert_eq!(missing_grid.len(), missing_arena.live_count());
         assert_eq!(
             brains.advance_all(
-                &missing_arena,
-                &missing_comps,
-                &missing_grid,
-                &weapons,
+                &test_ctx(&missing_arena, &missing_comps, &missing_grid, &weapons),
                 &mut turrets,
                 |_| UnitKindClass::Other
             ),
@@ -1606,10 +1724,7 @@ mod tests {
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.advance_all(
-                &arena,
-                &comps,
-                &wrong_cell_grid_later,
-                &weapons,
+                &test_ctx(&arena, &comps, &wrong_cell_grid_later, &weapons),
                 &mut turrets,
                 |_| UnitKindClass::Other
             ),
@@ -1620,9 +1735,11 @@ mod tests {
 
         // Idle auto-acquires e1, sets turret target, counts only alive u0.
         let processed = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(processed, 1);
         assert_eq!(
@@ -1654,9 +1771,11 @@ mod tests {
             .attach(&arena, u0, aligned_turret)
             .map_err(|e| e.to_string())?;
         let _ = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             turrets.get(&arena, u0).map(TurretState::is_aligned),
@@ -1668,9 +1787,11 @@ mod tests {
             .set_order(&arena, u0, BrainOrder::MoveTo(vec2_raw(10_000, 0)))
             .map_err(|e| e.to_string())?;
         let _ = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.get(&arena, u0).map(BrainState::order),
@@ -1686,9 +1807,11 @@ mod tests {
             .set_order(&arena, u0, BrainOrder::AttackMove(vec2_raw(10_000, 0)))
             .map_err(|e| e.to_string())?;
         let _ = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.get(&arena, u0).map(BrainState::order),
@@ -1709,9 +1832,11 @@ mod tests {
             .attach(&arena, u0, guard_state)
             .map_err(|e| e.to_string())?;
         let _ = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.get(&arena, u0).map(BrainState::acquired_target),
@@ -1732,9 +1857,11 @@ mod tests {
         let mut brains =
             BrainColumns::from_snapshot(&arena, &guard_snap).map_err(|e| e.to_string())?;
         let _ = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.get(&arena, u0).map(BrainState::acquired_target),
@@ -1750,9 +1877,11 @@ mod tests {
             .set_order(&arena, u0, BrainOrder::AttackTarget(dead_u))
             .map_err(|e| e.to_string())?;
         let _ = brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             brains.get(&arena, u0).map(BrainState::order),
@@ -1784,9 +1913,11 @@ mod tests {
         let mut synced_brains =
             BrainColumns::from_snapshot(&arena, &expanded_snap).map_err(|e| e.to_string())?;
         let _ = synced_brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Other
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Other,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             synced_brains.get(&arena, u0).map(BrainState::order),
@@ -1797,9 +1928,11 @@ mod tests {
             .set_order(&arena, u0, BrainOrder::AttackTarget(air_enemy))
             .map_err(|e| e.to_string())?;
         let _ = synced_brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Infantry
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Infantry,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             synced_brains.get(&arena, u0).map(BrainState::order),
@@ -1814,9 +1947,11 @@ mod tests {
             .set_order(&arena, u0, BrainOrder::AttackMove(vec2_raw(10_000, 0)))
             .map_err(|e| e.to_string())?;
         let _ = arrived_brains
-            .advance_all(&arena, &comps, &grid, &weapons, &mut turrets, |_| {
-                UnitKindClass::Infantry
-            })
+            .advance_all(
+                &test_ctx(&arena, &comps, &grid, &weapons),
+                &mut turrets,
+                |_| UnitKindClass::Infantry,
+            )
             .map_err(|e| e.to_string())?;
         assert_eq!(
             arrived_brains.get(&arena, u0).map(BrainState::order),
@@ -1896,10 +2031,7 @@ mod tests {
                 .map_err(|e| e.to_string())?;
             let _ = ctl_brains
                 .advance_all(
-                    &unarmed_arena,
-                    &unarmed_comps,
-                    &unarmed_grid,
-                    &armed_wep,
+                    &test_ctx(&unarmed_arena, &unarmed_comps, &unarmed_grid, &armed_wep),
                     &mut unarmed_turrets,
                     |_| UnitKindClass::Other,
                 )
@@ -1925,10 +2057,7 @@ mod tests {
                 .map_err(|e| e.to_string())?;
             let _ = test_brains
                 .advance_all(
-                    &unarmed_arena,
-                    &unarmed_comps,
-                    &unarmed_grid,
-                    &no_wep,
+                    &test_ctx(&unarmed_arena, &unarmed_comps, &unarmed_grid, &no_wep),
                     &mut unarmed_turrets,
                     |_| UnitKindClass::Other,
                 )
@@ -1972,10 +2101,7 @@ mod tests {
             .map_err(|e| e.to_string())?;
         let _ = atk_brains
             .advance_all(
-                &unarmed_arena,
-                &unarmed_comps,
-                &unarmed_grid,
-                &no_wep,
+                &test_ctx(&unarmed_arena, &unarmed_comps, &unarmed_grid, &no_wep),
                 &mut unarmed_turrets,
                 |_| UnitKindClass::Other,
             )
@@ -2044,10 +2170,7 @@ mod tests {
             .map_err(|e| e.to_string())?;
         let _ = slot_brains
             .advance_all(
-                &slot_arena,
-                &slot_comps,
-                &slot_grid,
-                &slot_weapons,
+                &test_ctx(&slot_arena, &slot_comps, &slot_grid, &slot_weapons),
                 &mut slot_turrets,
                 |_| UnitKindClass::Infantry,
             )
@@ -2072,10 +2195,7 @@ mod tests {
             .map_err(|e| e.to_string())?;
         let _ = slot_brains
             .advance_all(
-                &slot_arena,
-                &slot_comps,
-                &slot_grid,
-                &slot_weapons,
+                &test_ctx(&slot_arena, &slot_comps, &slot_grid, &slot_weapons),
                 &mut slot_turrets,
                 |_| UnitKindClass::Infantry,
             )
@@ -2151,10 +2271,7 @@ mod tests {
                 .map_err(|e| e.to_string())?;
             let _ = vr_brains
                 .advance_all(
-                    &vr_arena,
-                    &vr_comps,
-                    &vr_grid,
-                    &vr_weapons,
+                    &test_ctx(&vr_arena, &vr_comps, &vr_grid, &vr_weapons),
                     &mut vr_turrets,
                     |_| UnitKindClass::Other,
                 )
@@ -2363,6 +2480,511 @@ mod tests {
             Err(BrainError::InvalidSnapshot)
         );
         assert!(BrainColumns::from_snapshot(&retired_arena, &max_gen_snap).is_ok());
+        Ok(())
+    }
+
+    #[test]
+    fn acquire_nearest_enemy_filters_by_shroud_visibility() -> Result<(), String> {
+        let mut arena = EntityArena::new();
+        let mut comps = EntityColumns::new();
+        let mut partition = PartitionGrid::new();
+        let attacker = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            FixedVec2::ZERO,
+            0,
+            0,
+        )?;
+        let near_enemy = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            vec2_raw(0, 50 * 65_536),
+            0,
+            1,
+        )?;
+        let far_enemy = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            vec2_raw(100 * 65_536, 0),
+            0,
+            1,
+        )?;
+
+        let mut statuses = vec![0_u8; 4 * 4 * 2];
+        statuses[plane_index(4, 4, 0, 0, 1)] = 1;
+        statuses[plane_index(4, 4, 0, 2, 0)] = 2;
+        statuses[plane_index(4, 4, 1, 0, 1)] = 2;
+        let mixed = shroud_grid_from_statuses(4, 4, 2, statuses.clone())?;
+        let query = TargetQuery {
+            attacker,
+            search_origin: FixedVec2::ZERO,
+            search_radius: Fixed::from_raw(14_417_920),
+            weapon: WeaponKind::WepCoalitionRifle,
+        };
+        assert_eq!(
+            acquire_nearest_enemy(&query, &arena, &comps, &partition, &mixed, |_| {
+                UnitKindClass::Other
+            })
+            .map_err(|e| e.to_string())?,
+            Some(far_enemy)
+        );
+
+        let mut shrouded_statuses = statuses.clone();
+        shrouded_statuses[plane_index(4, 4, 0, 0, 1)] = 0;
+        let shrouded = shroud_grid_from_statuses(4, 4, 2, shrouded_statuses)?;
+        assert_eq!(
+            acquire_nearest_enemy(&query, &arena, &comps, &partition, &shrouded, |_| {
+                UnitKindClass::Other
+            })
+            .map_err(|e| e.to_string())?,
+            Some(far_enemy)
+        );
+
+        assert_eq!(
+            acquire_nearest_enemy(&query, &arena, &comps, &partition, &EMPTY_SHROUD, |_| {
+                UnitKindClass::Other
+            })
+            .map_err(|e| e.to_string())?,
+            Some(near_enemy)
+        );
+
+        // Owner out of shroud range fails closed; existing error precedence is unchanged.
+        let mut bad_arena = EntityArena::new();
+        let mut bad_comps = EntityColumns::new();
+        let mut bad_partition = PartitionGrid::new();
+        let bad_attacker = spawn_unit(
+            &mut bad_arena,
+            &mut bad_comps,
+            &mut bad_partition,
+            FixedVec2::ZERO,
+            0,
+            1,
+        )?;
+        let _bad_target = spawn_unit(
+            &mut bad_arena,
+            &mut bad_comps,
+            &mut bad_partition,
+            vec2_raw(10, 0),
+            0,
+            0,
+        )?;
+        let one_player = shroud_grid_from_statuses(4, 4, 1, vec![2_u8; 4 * 4])?;
+        let bad_query = TargetQuery {
+            attacker: bad_attacker,
+            search_origin: FixedVec2::ZERO,
+            search_radius: Fixed::from_raw(1_000_000),
+            weapon: WeaponKind::WepCoalitionRifle,
+        };
+        assert_eq!(
+            acquire_nearest_enemy(
+                &bad_query,
+                &bad_arena,
+                &bad_comps,
+                &bad_partition,
+                &one_player,
+                |_| UnitKindClass::Other
+            ),
+            Err(BrainError::Desynchronized)
+        );
+
+        // Candidate owner out of shroud range also fails closed.
+        let mut cand_arena = EntityArena::new();
+        let mut cand_comps = EntityColumns::new();
+        let mut cand_partition = PartitionGrid::new();
+        let cand_attacker = spawn_unit(
+            &mut cand_arena,
+            &mut cand_comps,
+            &mut cand_partition,
+            FixedVec2::ZERO,
+            0,
+            0,
+        )?;
+        let _cand_enemy = spawn_unit(
+            &mut cand_arena,
+            &mut cand_comps,
+            &mut cand_partition,
+            vec2_raw(10, 0),
+            0,
+            1,
+        )?;
+        let cand_query = TargetQuery {
+            attacker: cand_attacker,
+            search_origin: FixedVec2::ZERO,
+            search_radius: Fixed::from_raw(1_000_000),
+            weapon: WeaponKind::WepCoalitionRifle,
+        };
+        assert_eq!(
+            acquire_nearest_enemy(
+                &cand_query,
+                &cand_arena,
+                &cand_comps,
+                &cand_partition,
+                &one_player,
+                |_| UnitKindClass::Other
+            ),
+            Err(BrainError::Desynchronized)
+        );
+        let neg_query = TargetQuery {
+            search_radius: Fixed::from_raw(-1),
+            ..query
+        };
+        assert_eq!(
+            acquire_nearest_enemy(&neg_query, &arena, &comps, &partition, &mixed, |_| {
+                UnitKindClass::Other
+            }),
+            Err(BrainError::InvalidConfig)
+        );
+        let dead_query = TargetQuery {
+            attacker: EntityId::new(99, 1),
+            ..query
+        };
+        assert_eq!(
+            acquire_nearest_enemy(&dead_query, &arena, &comps, &partition, &mixed, |_| {
+                UnitKindClass::Other
+            }),
+            Err(BrainError::InvalidEntity)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn brain_advance_all_shroud_gates_acquisition_retention_and_explicit_attack()
+    -> Result<(), String> {
+        let mut arena = EntityArena::new();
+        let mut comps = EntityColumns::new();
+        let mut partition = PartitionGrid::new();
+        let shooter = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            FixedVec2::ZERO,
+            0,
+            0,
+        )?;
+        let enemy = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            vec2_raw(0, 100 * 65_536),
+            0,
+            1,
+        )?;
+
+        let mut weapons = WeaponColumns::new();
+        weapons
+            .attach(
+                &arena,
+                shooter,
+                WeaponSetState::primary(WeaponKind::WepCoalitionRifle),
+            )
+            .map_err(|e| e.to_string())?;
+        let mut turrets = TurretColumns::new();
+        turrets
+            .attach(
+                &arena,
+                shooter,
+                TurretState::new(TurretConfig::default()).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+        let mut brains = BrainColumns::new();
+        brains
+            .attach(
+                &arena,
+                shooter,
+                BrainState::new(BrainConfig::default()).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+
+        let shrouded = shroud_grid_from_statuses(8, 8, 2, vec![0_u8; 8 * 8 * 2])?;
+        let mut fogged_statuses = vec![0_u8; 8 * 8 * 2];
+        fogged_statuses[plane_index(8, 8, 0, 0, 2)] = 1;
+        let fogged = shroud_grid_from_statuses(8, 8, 2, fogged_statuses)?;
+        let mut clear_statuses = vec![0_u8; 8 * 8 * 2];
+        clear_statuses[plane_index(8, 8, 0, 0, 2)] = 2;
+        let clear = shroud_grid_from_statuses(8, 8, 2, clear_statuses)?;
+
+        let shrouded_ctx = BrainContext {
+            arena: &arena,
+            components: &comps,
+            partition: &partition,
+            weapons: &weapons,
+            shroud: &shrouded,
+        };
+        assert_eq!(
+            brains
+                .advance_all(&shrouded_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(None)
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::order),
+            Some(BrainOrder::Idle)
+        );
+        assert_eq!(
+            turrets.get(&arena, shooter).map(TurretState::target),
+            Some(None)
+        );
+        assert!(arena.is_alive(enemy));
+
+        let fogged_ctx = BrainContext {
+            arena: &arena,
+            components: &comps,
+            partition: &partition,
+            weapons: &weapons,
+            shroud: &fogged,
+        };
+        assert_eq!(
+            brains
+                .advance_all(&fogged_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(None)
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::order),
+            Some(BrainOrder::Idle)
+        );
+        assert_eq!(
+            turrets.get(&arena, shooter).map(TurretState::target),
+            Some(None)
+        );
+        assert!(arena.is_alive(enemy));
+
+        let clear_ctx = BrainContext {
+            arena: &arena,
+            components: &comps,
+            partition: &partition,
+            weapons: &weapons,
+            shroud: &clear,
+        };
+        assert_eq!(
+            brains
+                .advance_all(&clear_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(Some(enemy))
+        );
+        assert_eq!(
+            turrets.get(&arena, shooter).map(TurretState::target),
+            Some(Some(TurretTarget::Entity(enemy)))
+        );
+
+        // Losing visibility clears the acquired target and the turret target.
+        assert_eq!(
+            brains
+                .advance_all(&fogged_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(None)
+        );
+        assert_eq!(
+            turrets.get(&arena, shooter).map(TurretState::target),
+            Some(None)
+        );
+
+        // Explicit AttackTarget clears to Idle when target is not visible, and stays when visible.
+        brains
+            .set_order(&arena, shooter, BrainOrder::AttackTarget(enemy))
+            .map_err(|e| e.to_string())?;
+        assert_eq!(
+            brains
+                .advance_all(&fogged_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::order),
+            Some(BrainOrder::Idle)
+        );
+        assert_eq!(
+            brains
+                .get(&arena, shooter)
+                .map(BrainState::effective_target),
+            Some(None)
+        );
+        assert_eq!(
+            turrets.get(&arena, shooter).map(TurretState::target),
+            Some(None)
+        );
+
+        brains
+            .set_order(&arena, shooter, BrainOrder::AttackTarget(enemy))
+            .map_err(|e| e.to_string())?;
+        assert_eq!(
+            brains
+                .advance_all(&clear_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::order),
+            Some(BrainOrder::AttackTarget(enemy))
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(None)
+        );
+        assert_eq!(
+            brains
+                .get(&arena, shooter)
+                .map(BrainState::effective_target),
+            Some(Some(enemy))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn brain_advance_all_shroud_guard_search_and_owner_desync_preflight() -> Result<(), String> {
+        let mut arena = EntityArena::new();
+        let mut comps = EntityColumns::new();
+        let mut partition = PartitionGrid::new();
+        let shooter = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            FixedVec2::ZERO,
+            0,
+            0,
+        )?;
+        let enemy = spawn_unit(
+            &mut arena,
+            &mut comps,
+            &mut partition,
+            vec2_raw(0, 100 * 65_536),
+            0,
+            1,
+        )?;
+        let mut weapons = WeaponColumns::new();
+        weapons
+            .attach(
+                &arena,
+                shooter,
+                WeaponSetState::primary(WeaponKind::WepCoalitionRifle),
+            )
+            .map_err(|e| e.to_string())?;
+        let mut turrets = TurretColumns::new();
+        turrets
+            .attach(
+                &arena,
+                shooter,
+                TurretState::new(TurretConfig::default()).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+        let guard_anchor = vec2_raw(0, 50 * 65_536);
+        let guard_cfg = BrainConfig {
+            vision_range: Fixed::from_int(10),
+            guard_range: Fixed::from_int(220),
+            ..BrainConfig::default()
+        };
+        let mut brains = BrainColumns::new();
+        brains
+            .attach(
+                &arena,
+                shooter,
+                BrainState::from_parts(guard_cfg, BrainOrder::Guard(guard_anchor), None)
+                    .map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+
+        let mut fogged_statuses = vec![0_u8; 8 * 8 * 2];
+        fogged_statuses[plane_index(8, 8, 0, 0, 2)] = 1;
+        let fogged = shroud_grid_from_statuses(8, 8, 2, fogged_statuses)?;
+        let mut clear_statuses = vec![0_u8; 8 * 8 * 2];
+        clear_statuses[plane_index(8, 8, 0, 0, 2)] = 2;
+        let clear = shroud_grid_from_statuses(8, 8, 2, clear_statuses)?;
+
+        let fogged_ctx = BrainContext {
+            arena: &arena,
+            components: &comps,
+            partition: &partition,
+            weapons: &weapons,
+            shroud: &fogged,
+        };
+        assert_eq!(
+            brains
+                .advance_all(&fogged_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(None)
+        );
+
+        let clear_ctx = BrainContext {
+            arena: &arena,
+            components: &comps,
+            partition: &partition,
+            weapons: &weapons,
+            shroud: &clear,
+        };
+        assert_eq!(
+            brains
+                .advance_all(&clear_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(Some(enemy))
+        );
+
+        let one_player = shroud_grid_from_statuses(8, 8, 1, vec![2_u8; 8 * 8])?;
+        let brains_snap = brains.to_snapshot(&arena);
+        let mut brains_writer = CanonicalWriter::new();
+        brains.write_canonical(&arena, &mut brains_writer);
+        let brains_bytes = brains_writer.as_slice().to_vec();
+        let turrets_snap = turrets.to_snapshot(&arena);
+        let mut turrets_writer = CanonicalWriter::new();
+        turrets.write_canonical(&arena, &mut turrets_writer);
+        let turrets_bytes = turrets_writer.as_slice().to_vec();
+
+        let bad_ctx = BrainContext {
+            arena: &arena,
+            components: &comps,
+            partition: &partition,
+            weapons: &weapons,
+            shroud: &one_player,
+        };
+        assert_eq!(
+            brains.advance_all(&bad_ctx, &mut turrets, |_| UnitKindClass::Other),
+            Err(BrainError::Desynchronized)
+        );
+        assert_eq!(brains.to_snapshot(&arena), brains_snap);
+        let mut brains_writer_after = CanonicalWriter::new();
+        brains.write_canonical(&arena, &mut brains_writer_after);
+        assert_eq!(brains_writer_after.as_slice(), brains_bytes.as_slice());
+        assert_eq!(turrets.to_snapshot(&arena), turrets_snap);
+        let mut turrets_writer_after = CanonicalWriter::new();
+        turrets.write_canonical(&arena, &mut turrets_writer_after);
+        assert_eq!(turrets_writer_after.as_slice(), turrets_bytes.as_slice());
+
+        assert_eq!(
+            brains
+                .advance_all(&clear_ctx, &mut turrets, |_| UnitKindClass::Other)
+                .map_err(|e| e.to_string())?,
+            1
+        );
+        assert_eq!(
+            brains.get(&arena, shooter).map(BrainState::acquired_target),
+            Some(Some(enemy))
+        );
         Ok(())
     }
 }
