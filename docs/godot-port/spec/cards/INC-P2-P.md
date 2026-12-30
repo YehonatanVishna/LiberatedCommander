@@ -207,8 +207,8 @@ All new tests use exact raw integer fixtures and no floats/`std::fs`/`.unwrap()`
 ### Unit tests in `crates/lc-sim/src/shroud.rs` (1 new)
 1. `target_visibility_helper_empty_clear_fogged_and_bounds`:
    - `ShroudGrid::empty()`: `is_position_visible_for_targeting(0, any)` and `(99, extreme i32 coords)` return `true`.
-   - Non-empty `ShroudGrid::new(4, 4, 2)` + `add_temp_reveal(ShroudCell { x: 1, y: 1 }, 1, 0b01, 1)` + `advance_shroud(&empty_arena, &empty_components, &mut empty_vision, &mut grid)` => cell `(1,1)` at `shroud_cell_center` is visible for player 0 (`true`), not for player 1 (`false`, Shrouded); far cell `(3,3)` false; out-of-grid position false.
-   - Second `advance_shroud` with the temp reveal expired => cell `(1,1)` becomes `Fogged` for player 0 => helper returns `false`; invalid player `99` returns `false`; empty arena/components/vision slots counts align (`EntityColumns::new()` has slot_count 0 vs `EntityArena::new()` 0).
+   - Non-empty `ShroudGrid::new(4, 4, 2)` + `add_temp_reveal(ShroudCell { x: 1, y: 1 }, 1, 0b01, 1)` (player 0) + `add_temp_reveal(ShroudCell { x: 3, y: 3 }, 1, 0b10, 1)` (player 1 positive non-zero owner plane) + `advance_shroud(&empty_arena, &empty_components, &mut empty_vision, &mut grid)` => cell `(1,1)` at `shroud_cell_center` is visible for player 0 (`true`), not for player 1 (`false`, Shrouded); cell `(3,3)` is visible for player 1 (`true`) but not player 0 (`false`); out-of-grid position false for player 0; invalid player `99` false.
+   - Second `advance_shroud` with both temp reveals expired => cell `(1,1)` becomes `Fogged` for player 0 and cell `(3,3)` becomes `Fogged` for player 1 => both helper checks return `false`; invalid player `99` returns `false`; empty arena/components/vision slots counts align (`EntityColumns::new()` has slot_count 0 vs `EntityArena::new()` 0).
 
 ### Unit tests in `crates/lc-sim/src/brain.rs` (3 new)
 1. `acquire_nearest_enemy_filters_by_shroud_visibility`:
