@@ -4,6 +4,7 @@
 mod camera_rig;
 mod data_catalog;
 mod map_view;
+mod selection;
 mod view_sync;
 use godot::classes::{INode3D, Label3D, Node3D};
 use godot::obj::WithBaseField;
@@ -19,6 +20,11 @@ pub use map_view::{
     MAX_WATER_COORD_ABS, MAX_WATER_POLYGON_POINTS, MAX_WATER_POLYGONS, MAX_WATER_SURFACE_Z_ABS,
     MapView, MapViewError, TERRAIN_CHUNK_CELLS, TERRAIN_NORMAL_Y, TERRAIN_UV_WORLD_UNITS,
     TerrainChunk, TerrainMap, TerrainMeshData, WaterPolygonView,
+};
+pub use selection::{
+    ContextEntity, ContextModifiers, ContextOrderKind, ContextResolution, MAX_SELECTION_SLOTS,
+    SelectionController, SelectionError, SelectionState, object_template_by_index,
+    resolve_context_order,
 };
 pub use view_sync::{
     DEBUG_SCENARIO_ENTITY_COUNT, MAX_VIEW_SLOTS, RenderEntitySample, VIEW_ANIM_IDLE,

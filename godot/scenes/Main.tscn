@@ -12,6 +12,8 @@ text = "LiberatedCommander"
 
 [node name="ViewSync" type="ViewSync" parent="."]
 
+[node name="SelectionController" type="SelectionController" parent="."]
+
 [node name="CameraRig" type="CameraRig" parent="."]
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
