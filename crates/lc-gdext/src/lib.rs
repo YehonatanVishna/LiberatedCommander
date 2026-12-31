@@ -4,6 +4,7 @@
 mod camera_rig;
 mod data_catalog;
 mod map_view;
+mod view_sync;
 use godot::classes::{INode3D, Label3D, Node3D};
 use godot::obj::WithBaseField;
 use godot::prelude::*;
@@ -18,6 +19,13 @@ pub use map_view::{
     MAX_WATER_COORD_ABS, MAX_WATER_POLYGON_POINTS, MAX_WATER_POLYGONS, MAX_WATER_SURFACE_Z_ABS,
     MapView, MapViewError, TERRAIN_CHUNK_CELLS, TERRAIN_NORMAL_Y, TERRAIN_UV_WORLD_UNITS,
     TerrainChunk, TerrainMap, TerrainMeshData, WaterPolygonView,
+};
+pub use view_sync::{
+    DEBUG_SCENARIO_ENTITY_COUNT, MAX_VIEW_SLOTS, RenderEntitySample, VIEW_ANIM_IDLE,
+    VIEW_ANIM_WALK, VIEW_TEAM_COLOR_SHADER_PATH, ViewCatalog, ViewPose, ViewSlotState, ViewSync,
+    ViewSyncCore, ViewSyncDelta, ViewSyncError, ViewTemplateDef, build_debug_world,
+    clamp_view_alpha, interpolate_angle_rad, interpolate_pose, sage_to_godot,
+    sample_world_entities, view_animation_for_speed,
 };
 struct LiberatedCommanderExtension;
 
@@ -156,6 +164,74 @@ impl SimRoot {
                 false
             }
         }
+    }
+
+    pub(crate) fn world(&self) -> &World {
+        &self.world
+    }
+
+    #[func]
+    pub fn get_render_alpha(&self) -> f64 {
+        view_sync::clamp_view_alpha(self.accumulator / TICK_SECONDS)
+    }
+
+    #[func]
+    pub fn load_debug_scenario_from_catalog(
+        &mut self,
+        catalog: Gd<DataCatalog>,
+        map_id: GString,
+    ) -> bool {
+        let map_id = map_id.to_string();
+        let (objects, map, players) = {
+            let catalog_ref = catalog.bind();
+            let db = match catalog_ref.database() {
+                None => {
+                    self.last_error = "data catalog has no loaded database".to_string();
+                    return false;
+                }
+                Some(db) => db,
+            };
+            let map = match db.map(map_id.as_str()) {
+                None => {
+                    self.last_error = "map not found".to_string();
+                    return false;
+                }
+                Some(found) => found.clone(),
+            };
+            let players = match u32::try_from(map.num_players) {
+                Ok(value) if (1..=lc_sim::MAX_SHROUD_PLAYERS).contains(&value) => value,
+                _ => {
+                    self.last_error = "invalid map player count".to_string();
+                    return false;
+                }
+            };
+            (db.objects.clone(), map, players)
+        };
+
+        let base_world =
+            match World::from_map(DEFAULT_WORLD_SEED, players, DEFAULT_STARTING_CREDITS, &map) {
+                Ok(world) => world,
+                Err(error) => {
+                    self.last_error = format!("failed to load map world: {error}");
+                    return false;
+                }
+            };
+
+        let debug_world = match view_sync::build_debug_world(&base_world, &objects) {
+            Ok(world) => world,
+            Err(error) => {
+                self.last_error = format!("failed to build debug scenario: {error}");
+                return false;
+            }
+        };
+
+        self.world = debug_world;
+        self.accumulator = 0.0;
+        self.paused = false;
+        self.initialized_once = true;
+        self.last_error.clear();
+        self.publish_status();
+        true
     }
 
     fn publish_status(&mut self) {
