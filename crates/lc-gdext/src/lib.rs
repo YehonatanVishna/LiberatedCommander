@@ -3,6 +3,7 @@
 
 mod camera_rig;
 mod data_catalog;
+mod input_controller;
 mod map_view;
 mod selection;
 mod view_sync;
@@ -16,6 +17,12 @@ pub use camera_rig::{
     CameraState, MAX_CAMERA_COORD_ABS, parse_plain_decimal_f64,
 };
 pub use data_catalog::DataCatalog;
+pub use input_controller::{
+    ClickDragThresholds, INPUT_DEFAULTS_SCHEMA_VERSION, InputBinding, InputController,
+    InputControllerError, InputDefaultsConfig, InputMode, InputModifiers, InputRouteDecision,
+    InputSeedAction, InputSeedPlan, PointerButton, PointerGesture, build_input_seed_plan,
+    classify_click_or_drag, parse_input_key, parse_input_modifiers, resolve_pointer_route,
+};
 pub use map_view::{
     MAX_WATER_COORD_ABS, MAX_WATER_POLYGON_POINTS, MAX_WATER_POLYGONS, MAX_WATER_SURFACE_Z_ABS,
     MapView, MapViewError, TERRAIN_CHUNK_CELLS, TERRAIN_NORMAL_Y, TERRAIN_UV_WORLD_UNITS,
