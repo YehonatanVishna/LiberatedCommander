@@ -31,3 +31,4 @@ INC-P2-O	2	Map-derived PathGrid and ShroudGrid builders and World::from_map	c018
 INC-P2-P	2	Shroud-filtered AI targeting and auto-fire visibility gating	9bc95416f814ac6830f5ce3bff011bf1621c9f5c	94	10	253	0	84305	5	11	2	0	landed
 INC-P2-Q	2	Heading-alignment steering slowdown and intermediate waypoint arrival radius	708db3c127363717530297bc4a8aafc6ce8cff74	46	10	263	0	84305	1	0	1	0	landed
 INC-P2-R	2	Camera rig core (CameraRig Node3D + Camera3D wrapper), gamedata camera settings, map terrain clamping, and headless fixture gate	7b77e9ffeb8c99f2bb3eb2d97dd8a21ba893cdaf	1362	16	273	0	84305	3	15	0	0	landed
+INC-P2-S	2	MapView terrain/water meshes, shared height sampling, and SimRoot map bootstrap	079df2603ee5d8490ea5a725de12614c33e21e06	1221	16	283	0	84305	3	1	1	0	landed
