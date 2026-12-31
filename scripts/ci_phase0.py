@@ -36,6 +36,7 @@ GODOT_PORT_TEST_MODULES = [
     "tools.asset_gen.tests.godot_port.test_maps_and_orchestrator_exporters",
     "tools.asset_gen.tests.godot_port.test_phase1_gate_and_lc_data_fixture",
     "tools.asset_gen.tests.godot_port.test_phase2_camera_gate",
+    "tools.asset_gen.tests.godot_port.test_phase2_map_view_gate",
 ]
 
 
@@ -225,6 +226,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     check(p_cam_gate.returncode == 0, "Godot Phase 2 camera gate")
 
+    p_map_gate = run_step(
+        "Godot Phase 2 map view gate",
+        [sys.executable, "scripts/run_godot_phase2_map_view_gate.py", "--godot", godot],
+        env,
+        timeout=240,
+    )
+    check(p_map_gate.returncode == 0, "Godot Phase 2 map view gate")
     print("=" * 60)
     if not ok_all:
         print("CI PHASE 0 FAILED")

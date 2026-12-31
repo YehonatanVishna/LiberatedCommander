@@ -8,6 +8,8 @@
 pixel_size = 0.002
 text = "LiberatedCommander"
 
+[node name="MapView" type="MapView" parent="."]
+
 [node name="CameraRig" type="CameraRig" parent="."]
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]

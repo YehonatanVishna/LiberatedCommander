@@ -3,7 +3,7 @@
 
 mod camera_rig;
 mod data_catalog;
-
+mod map_view;
 use godot::classes::{INode3D, Label3D, Node3D};
 use godot::obj::WithBaseField;
 use godot::prelude::*;
@@ -14,7 +14,11 @@ pub use camera_rig::{
     CameraState, MAX_CAMERA_COORD_ABS, parse_plain_decimal_f64,
 };
 pub use data_catalog::DataCatalog;
-
+pub use map_view::{
+    MAX_WATER_COORD_ABS, MAX_WATER_POLYGON_POINTS, MAX_WATER_POLYGONS, MAX_WATER_SURFACE_Z_ABS,
+    MapView, MapViewError, TERRAIN_CHUNK_CELLS, TERRAIN_NORMAL_Y, TERRAIN_UV_WORLD_UNITS,
+    TerrainChunk, TerrainMap, TerrainMeshData, WaterPolygonView,
+};
 struct LiberatedCommanderExtension;
 
 #[gdextension]
@@ -30,20 +34,24 @@ pub struct SimRoot {
     accumulator: f64,
     paused: bool,
     initialized_once: bool,
+    last_error: String,
     base: Base<Node3D>,
 }
 
 const TICK_SECONDS: f64 = 1.0 / 30.0;
 const MAX_STEPS_PER_FRAME: i32 = 8;
+const DEFAULT_WORLD_SEED: u64 = 0x4C43_2026_0000_0001;
+const DEFAULT_STARTING_CREDITS: u32 = 10_000;
 
 #[godot_api]
 impl INode3D for SimRoot {
     fn init(base: Base<Node3D>) -> Self {
         Self {
-            world: World::new(0x4C43_2026_0000_0001, 3, 10_000),
+            world: World::new(DEFAULT_WORLD_SEED, 3, DEFAULT_STARTING_CREDITS),
             accumulator: 0.0,
             paused: false,
             initialized_once: false,
+            last_error: String::new(),
             base,
         }
     }
@@ -93,6 +101,61 @@ impl SimRoot {
     #[func]
     pub fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
+    }
+
+    #[func]
+    pub fn get_last_error(&self) -> GString {
+        GString::from(self.last_error.as_str())
+    }
+
+    #[func]
+    pub fn get_alive_entity_count(&self) -> i64 {
+        i64::try_from(self.world.alive_entity_count()).unwrap_or(i64::MAX)
+    }
+
+    #[func]
+    pub fn load_map_from_catalog(&mut self, catalog: Gd<DataCatalog>, map_id: GString) -> bool {
+        let map_id = map_id.to_string();
+        let map = {
+            let catalog_ref = catalog.bind();
+            match catalog_ref.database() {
+                None => {
+                    self.last_error = "data catalog has no loaded database".to_string();
+                    return false;
+                }
+                Some(db) => match db.map(map_id.as_str()) {
+                    None => {
+                        self.last_error = "map not found".to_string();
+                        return false;
+                    }
+                    Some(found) => found.clone(),
+                },
+            }
+        };
+
+        let players = match u32::try_from(map.num_players) {
+            Ok(value) if (1..=lc_sim::MAX_SHROUD_PLAYERS).contains(&value) => value,
+            _ => {
+                self.last_error = "invalid map player count".to_string();
+                return false;
+            }
+        };
+
+        match World::from_map(DEFAULT_WORLD_SEED, players, DEFAULT_STARTING_CREDITS, &map) {
+            Ok(world) => {
+                self.world = world;
+                self.accumulator = 0.0;
+                self.paused = false;
+                self.initialized_once = true;
+                self.last_error.clear();
+                self.publish_status();
+                true
+            }
+            Err(error) => {
+                self.last_error = format!("failed to load map world: {error}");
+                false
+            }
+        }
     }
 
     fn publish_status(&mut self) {
