@@ -33,3 +33,4 @@ INC-P2-Q	2	Heading-alignment steering slowdown and intermediate waypoint arrival
 INC-P2-R	2	Camera rig core (CameraRig Node3D + Camera3D wrapper), gamedata camera settings, map terrain clamping, and headless fixture gate	7b77e9ffeb8c99f2bb3eb2d97dd8a21ba893cdaf	1362	16	273	0	84305	3	15	0	0	landed
 INC-P2-S	2	MapView terrain/water meshes, shared height sampling, and SimRoot map bootstrap	079df2603ee5d8490ea5a725de12614c33e21e06	1221	16	283	0	84305	3	1	1	0	landed
 INC-P2-T	2	ViewSync entity view pools, interpolation, team color/turret/animation views, and debug scenario bootstrap	160529cdc876e216ce67af88dcf521463e370c6b	1893	16	293	0	84305	2	1	0	0	landed
+INC-P2-U	2	Selection state and context-order resolution core with SelectionController	e4d2ec0d30315019b39c67cf64e31457c9140d25	1206	16	303	0	84305	2	1	2	0	landed
