@@ -38,3 +38,4 @@ INC-P2-V	2	InputController wiring: InputMap seeding, click-vs-drag classificatio
 INC-P2-W	2	WorldInput live pointer intake, camera projection picking, box select, and controller dispatch	6b5f3ec327d6021a3957c5106ddd9427ee3b9bfd	1605	16	323	0	84305	1	0	0	0	landed
 INC-P2-X	2	Phase-1 unit order command dispatch into BrainColumns (Move/AttackMove/Attack/Stop/Guard)	05c1d15a17232dae9c18e667e84ce3e152b7b384	378	10	333	0	84305	2	1	0	0	landed
 INC-P2-Y	2	WorldInput context-order issuance into SimRoot queue, command/brain getters, and order-ready debug brains	121a4489901f58fb311970a37ffce09522d1bd68	589	10	343	0	84305	1	0	6	0	landed
+INC-P2-Z	2	Template-based spawn resolution and atomic World::spawn_from_template with column alignment	62635785b1a0c5a305011ab37117e7ad7e415e67	529	12	355	0	84305	1	0	0	0	landed
