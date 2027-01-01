@@ -295,7 +295,7 @@ Existing `phase2_world_input` gate remains 1 headless run; `test_phase2_world_in
 After implementation and after any review fixes (orchestrator runs on the Linux host with `~/.cargo/bin` on PATH):
 1. `cargo fmt --all -- --check`
 2. `cargo clippy --workspace --all-targets -- -D warnings`
-3. `python3 scripts/review_guard.py --locked-manifest docs/godot-port/LOCKED_ORACLES.json` (70 Rust files checked; new `context_orders.rs` included)
+3. `python3 scripts/review_guard.py --locked-manifest docs/godot-port/LOCKED_ORACLES.json` (71 Rust files checked; new `context_orders.rs` included)
 4. `cargo test --workspace` (**343 passed, 0 failed, 0 ignored**; 10 new tests; 333 prior unchanged)
 5. `cargo test --workspace --release` (**343 passed, 0 failed, 0 ignored**)
 6. `python3 tools/asset_gen/tests/godot_port/test_phase2_world_input_gate.py` (pure stdlib unit tests pass)
