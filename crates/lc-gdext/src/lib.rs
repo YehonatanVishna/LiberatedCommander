@@ -7,6 +7,7 @@ mod input_controller;
 mod map_view;
 mod selection;
 mod view_sync;
+mod world_input;
 use godot::classes::{INode3D, Label3D, Node3D};
 use godot::obj::WithBaseField;
 use godot::prelude::*;
@@ -39,6 +40,12 @@ pub use view_sync::{
     ViewSyncCore, ViewSyncDelta, ViewSyncError, ViewTemplateDef, build_debug_world,
     clamp_view_alpha, interpolate_angle_rad, interpolate_pose, sage_to_godot,
     sample_world_entities, view_animation_for_speed,
+};
+pub use world_input::{
+    PickCandidate, WORLD_INPUT_DEFAULT_VIEWPORT_HEIGHT, WORLD_PICK_RADIUS_PX,
+    WORLD_RAY_BISECT_ITERATIONS, WORLD_RAY_MARCH_STEP, WORLD_RAY_MAX_DISTANCE, WorldInput,
+    box_select_candidates, drag_delta_to_pan, pick_best_candidate, raycast_terrain,
+    route_decision_from_name,
 };
 struct LiberatedCommanderExtension;
 

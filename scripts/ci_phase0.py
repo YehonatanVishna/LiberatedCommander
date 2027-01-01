@@ -40,6 +40,7 @@ GODOT_PORT_TEST_MODULES = [
     "tools.asset_gen.tests.godot_port.test_phase2_view_sync_gate",
     "tools.asset_gen.tests.godot_port.test_phase2_selection_gate",
     "tools.asset_gen.tests.godot_port.test_phase2_input_controller_gate",
+    "tools.asset_gen.tests.godot_port.test_phase2_world_input_gate",
 ]
 
 
@@ -260,6 +261,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         timeout=240,
     )
     check(p_input_controller_gate.returncode == 0, "Godot Phase 2 input controller gate")
+
+    p_world_input_gate = run_step(
+        "Godot Phase 2 world input gate",
+        [sys.executable, "scripts/run_godot_phase2_world_input_gate.py", "--godot", godot],
+        env,
+        timeout=240,
+    )
+    check(p_world_input_gate.returncode == 0, "Godot Phase 2 world input gate")
     print("=" * 60)
     if not ok_all:
         print("CI PHASE 0 FAILED")
