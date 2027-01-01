@@ -676,6 +676,14 @@ impl TurretColumns {
         Ok(processed)
     }
 
+    pub(crate) fn align_to_arena(&mut self, arena: &EntityArena) -> Result<(), TurretError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(TurretError::Desynchronized);
+        }
+        self.slots.resize(arena.slot_count(), None);
+        Ok(())
+    }
+
     pub fn to_snapshot(&self, arena: &EntityArena) -> TurretColumnsSnapshot {
         let mut slots: Vec<Option<TurretSlotSnapshot>> = self
             .slots

@@ -403,6 +403,14 @@ impl MotionColumns {
         Ok(processed)
     }
 
+    pub(crate) fn align_to_arena(&mut self, arena: &EntityArena) -> Result<(), MotionError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(MotionError::Desynchronized);
+        }
+        self.slots.resize(arena.slot_count(), None);
+        Ok(())
+    }
+
     pub fn to_snapshot(&self, arena: &EntityArena) -> MotionColumnsSnapshot {
         let mut slots: Vec<Option<MotionSlotSnapshot>> = self
             .slots

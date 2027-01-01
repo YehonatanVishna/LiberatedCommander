@@ -758,6 +758,14 @@ impl BrainColumns {
         Ok(processed)
     }
 
+    pub(crate) fn align_to_arena(&mut self, arena: &EntityArena) -> Result<(), BrainError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(BrainError::Desynchronized);
+        }
+        self.slots.resize(arena.slot_count(), None);
+        Ok(())
+    }
+
     pub fn to_snapshot(&self, arena: &EntityArena) -> BrainColumnsSnapshot {
         let mut slots: Vec<Option<BrainSlotSnapshot>> = self
             .slots

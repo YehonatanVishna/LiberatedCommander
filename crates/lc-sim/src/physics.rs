@@ -522,6 +522,14 @@ impl PhysicsColumns {
         Ok(processed)
     }
 
+    pub(crate) fn align_to_arena(&mut self, arena: &EntityArena) -> Result<(), PhysicsError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(PhysicsError::Desynchronized);
+        }
+        self.slots.resize(arena.slot_count(), None);
+        Ok(())
+    }
+
     pub fn to_snapshot(&self, arena: &EntityArena) -> PhysicsColumnsSnapshot {
         let mut slots: Vec<Option<PhysicsSlotSnapshot>> = self
             .slots

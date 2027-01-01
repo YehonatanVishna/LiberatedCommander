@@ -712,6 +712,14 @@ impl VisionColumns {
         Ok(())
     }
 
+    pub(crate) fn align_to_arena(&mut self, arena: &EntityArena) -> Result<(), ShroudError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(ShroudError::Desynchronized);
+        }
+        self.slots.resize(arena.slot_count(), None);
+        Ok(())
+    }
+
     pub fn to_snapshot(&self, arena: &EntityArena) -> VisionColumnsSnapshot {
         let mut slots: Vec<Option<VisionSlotSnapshot>> = self
             .slots

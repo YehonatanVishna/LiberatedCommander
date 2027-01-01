@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::collections::VecDeque;
 
-use lc_data::MapData;
+use lc_data::{LocomotorsTable, MapData, ObjectsTable, WeaponsTable};
 use lc_math::{CanonicalWriter, Fixed, FixedVec2, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
 use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainContext, BrainState};
 use crate::combat::{DamageableState, UnitKindClass, default_armor_table, default_damage_rules};
-use crate::components::{EntityColumns, EntityColumnsSnapshot, EntityTransform};
+use crate::components::{
+    EntityColumns, EntityColumnsError, EntityColumnsSnapshot, EntityTransform,
+};
 use crate::death::{
     DeathCleanupTargets, DeathEvent, DeathEventSnapshot, DebrisStore, DebrisStoreSnapshot,
     LifecycleColumns, LifecycleColumnsSnapshot, LifecycleState, advance_death_cleanup,
@@ -21,7 +23,7 @@ use crate::execution::{
 use crate::map_load::{MapLoadError, build_path_grid_from_map, build_shroud_grid_from_map};
 use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
 use crate::orders::{UnitOrder, dispatch_unit_order};
-use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
+use crate::partition::{PartitionError, PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
 use crate::physics::{PhysicsColumns, PhysicsColumnsSnapshot, PhysicsState};
@@ -32,6 +34,7 @@ use crate::shroud::{
     MAX_SHROUD_PLAYERS, ShroudGrid, ShroudGridSnapshot, VisionColumns, VisionColumnsSnapshot,
     VisionState, advance_shroud,
 };
+use crate::spawn::{SpawnError, resolve_template_spawn};
 use crate::turret::{TurretColumns, TurretColumnsSnapshot, TurretState};
 use crate::weapon::{WeaponColumns, WeaponColumnsSnapshot, WeaponSetState};
 
@@ -259,6 +262,147 @@ impl World {
         world.path_grid = path_grid;
         world.shroud = shroud;
         Ok(world)
+    }
+
+    pub fn spawn_from_template(
+        &mut self,
+        objects: &ObjectsTable,
+        weapons: &WeaponsTable,
+        locomotors: &LocomotorsTable,
+        template_name: &str,
+        owner: u32,
+        transform: EntityTransform,
+    ) -> Result<EntityId, SpawnError> {
+        let player_count = u32::try_from(self.treasuries.len()).unwrap_or(u32::MAX);
+        let resolved = resolve_template_spawn(
+            objects,
+            weapons,
+            locomotors,
+            template_name,
+            owner,
+            player_count,
+        )?;
+        if !self.shroud.is_empty() && owner >= self.shroud.player_count() {
+            return Err(SpawnError::InvalidOwner);
+        }
+        let slots = self.entities.slot_count();
+        if self.components.slot_count() != slots
+            || self.partition.len() != self.entities.live_count()
+            || self.motions.slot_count() != slots
+            || self.physics.slot_count() != slots
+            || self.weapons.slot_count() != slots
+            || self.turrets.slot_count() != slots
+            || self.brains.slot_count() != slots
+            || self.lifecycles.slot_count() != slots
+            || self.vision.slot_count() != slots
+        {
+            return Err(SpawnError::Desynchronized);
+        }
+        let id = self
+            .components
+            .spawn(
+                &mut self.entities,
+                transform,
+                owner,
+                resolved.template_index,
+                resolved.health.clone(),
+            )
+            .map_err(|err| match err {
+                EntityColumnsError::CapacityExceeded => SpawnError::CapacityExceeded,
+                EntityColumnsError::Desynchronized | EntityColumnsError::InvalidSnapshot => {
+                    SpawnError::Desynchronized
+                }
+            })?;
+        if let Err(error) = self.apply_resolved_spawn(id, transform, resolved) {
+            self.rollback_spawn(id);
+            return Err(error);
+        }
+        Ok(id)
+    }
+
+    fn apply_resolved_spawn(
+        &mut self,
+        id: EntityId,
+        transform: EntityTransform,
+        resolved: crate::spawn::ResolvedTemplateSpawn,
+    ) -> Result<(), SpawnError> {
+        self.motions
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        self.physics
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        self.weapons
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        self.turrets
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        self.brains
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        self.lifecycles
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        self.vision
+            .align_to_arena(&self.entities)
+            .map_err(|_| SpawnError::Desynchronized)?;
+        if let Some(motion) = resolved.motion {
+            self.motions
+                .attach(&self.entities, id, motion)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        if let Some(physics) = resolved.physics {
+            self.physics
+                .attach(&self.entities, id, physics)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        if let Some(weapons) = resolved.weapons {
+            self.weapons
+                .attach(&self.entities, id, weapons)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        if let Some(turret) = resolved.turret {
+            self.turrets
+                .attach(&self.entities, id, turret)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        if let Some(brain) = resolved.brain {
+            self.brains
+                .attach(&self.entities, id, brain)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        if let Some(lifecycle) = resolved.lifecycle {
+            self.lifecycles
+                .attach(&self.entities, id, lifecycle)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        if let Some(vision) = resolved.vision {
+            self.vision
+                .attach(&self.entities, id, vision)
+                .map_err(|_| SpawnError::Desynchronized)?;
+        }
+        self.partition
+            .insert(id, transform.position())
+            .map_err(|err| match err {
+                PartitionError::CapacityExceeded => SpawnError::CapacityExceeded,
+                PartitionError::DuplicateEntity
+                | PartitionError::InvalidEntityId
+                | PartitionError::InvalidSnapshot => SpawnError::Desynchronized,
+            })?;
+        Ok(())
+    }
+
+    fn rollback_spawn(&mut self, id: EntityId) {
+        let _ = self.motions.detach(id);
+        let _ = self.physics.detach(id);
+        let _ = self.weapons.detach(id);
+        let _ = self.turrets.detach(id);
+        let _ = self.brains.detach(id);
+        let _ = self.lifecycles.detach(id);
+        let _ = self.vision.detach(id);
+        let _ = self.partition.remove(id);
+        let _ = self.components.despawn(&mut self.entities, id);
     }
 
     pub const fn tick(&self) -> u64 {
@@ -1112,6 +1256,123 @@ mod tests {
         let snapshot = world.to_snapshot();
         assert_eq!(world.applied_commands(), snapshot.applied_commands);
         assert_eq!(world.rejected_commands(), snapshot.rejected_commands);
+        Ok(())
+    }
+
+    #[test]
+    fn spawn_column_alignment_helpers_pad_and_reject_oversized() -> Result<(), String> {
+        use crate::brain::BrainError;
+        use crate::death::DeathError;
+        use crate::motion::MotionError;
+        use crate::physics::PhysicsError;
+        use crate::shroud::ShroudError;
+        use crate::turret::TurretError;
+        use crate::weapon::WeaponError;
+
+        let mut arena = EntityArena::new();
+        arena.alloc().map_err(|e| e.to_string())?;
+        arena.alloc().map_err(|e| e.to_string())?;
+        let mut motions = MotionColumns::new();
+        let mut physics = PhysicsColumns::new();
+        let mut weapons = WeaponColumns::new();
+        let mut turrets = TurretColumns::new();
+        let mut brains = BrainColumns::new();
+        let mut lifecycles = LifecycleColumns::new();
+        let mut vision = VisionColumns::new();
+        motions.align_to_arena(&arena).map_err(|e| e.to_string())?;
+        physics.align_to_arena(&arena).map_err(|e| e.to_string())?;
+        weapons.align_to_arena(&arena).map_err(|e| e.to_string())?;
+        turrets.align_to_arena(&arena).map_err(|e| e.to_string())?;
+        brains.align_to_arena(&arena).map_err(|e| e.to_string())?;
+        lifecycles
+            .align_to_arena(&arena)
+            .map_err(|e| e.to_string())?;
+        vision.align_to_arena(&arena).map_err(|e| e.to_string())?;
+        assert_eq!(motions.slot_count(), 2);
+        assert_eq!(physics.slot_count(), 2);
+        assert_eq!(weapons.slot_count(), 2);
+        assert_eq!(turrets.slot_count(), 2);
+        assert_eq!(brains.slot_count(), 2);
+        assert_eq!(lifecycles.slot_count(), 2);
+        assert_eq!(vision.slot_count(), 2);
+
+        let empty_arena = EntityArena::new();
+        assert_eq!(
+            motions.align_to_arena(&empty_arena).err(),
+            Some(MotionError::Desynchronized)
+        );
+        assert_eq!(
+            physics.align_to_arena(&empty_arena).err(),
+            Some(PhysicsError::Desynchronized)
+        );
+        assert_eq!(
+            weapons.align_to_arena(&empty_arena).err(),
+            Some(WeaponError::Desynchronized)
+        );
+        assert_eq!(
+            turrets.align_to_arena(&empty_arena).err(),
+            Some(TurretError::Desynchronized)
+        );
+        assert_eq!(
+            brains.align_to_arena(&empty_arena).err(),
+            Some(BrainError::Desynchronized)
+        );
+        assert_eq!(
+            lifecycles.align_to_arena(&empty_arena).err(),
+            Some(DeathError::Desynchronized)
+        );
+        assert_eq!(
+            vision.align_to_arena(&empty_arena).err(),
+            Some(ShroudError::Desynchronized)
+        );
+        assert_eq!(motions.slot_count(), 2);
+        assert_eq!(physics.slot_count(), 2);
+        assert_eq!(weapons.slot_count(), 2);
+        assert_eq!(turrets.slot_count(), 2);
+        assert_eq!(brains.slot_count(), 2);
+        assert_eq!(lifecycles.slot_count(), 2);
+        assert_eq!(vision.slot_count(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn spawn_from_template_rejects_desync_without_mutation() -> Result<(), String> {
+        use lc_data::{LocomotorsTable, ObjectsTable, WeaponsTable};
+        use lc_math::Angle;
+
+        let objects = serde_json::from_str::<ObjectsTable>(include_str!(
+            "../../lc-data/tests/fixtures/data/objects.data"
+        ))
+        .map_err(|e| e.to_string())?;
+        let weapons = serde_json::from_str::<WeaponsTable>(include_str!(
+            "../../lc-data/tests/fixtures/data/weapons.data"
+        ))
+        .map_err(|e| e.to_string())?;
+        let locomotors = serde_json::from_str::<LocomotorsTable>(include_str!(
+            "../../lc-data/tests/fixtures/data/locomotors.data"
+        ))
+        .map_err(|e| e.to_string())?;
+
+        let mut world = World::new(42, 2, 100);
+        world.entities.alloc().map_err(|e| e.to_string())?;
+        let snapshot_before = world.to_snapshot();
+        let hash_before = world.hash_state();
+        let transform = EntityTransform::new(
+            FixedVec2::new(Fixed::from_int(10), Fixed::from_int(20)),
+            Fixed::ZERO,
+            Angle::ZERO,
+        );
+        let result = world.spawn_from_template(
+            &objects,
+            &weapons,
+            &locomotors,
+            "CoalitionAssaultTrooper",
+            0,
+            transform,
+        );
+        assert_eq!(result.err(), Some(SpawnError::Desynchronized));
+        assert_eq!(world.to_snapshot(), snapshot_before);
+        assert_eq!(world.hash_state(), hash_before);
         Ok(())
     }
 }

@@ -22,6 +22,7 @@ mod pathfinder;
 mod physics;
 mod projectile;
 mod shroud;
+mod spawn;
 mod turret;
 mod weapon;
 mod world;
@@ -145,6 +146,7 @@ pub use shroud::{
     VisionSightingSnapshot, VisionSlotSnapshot, VisionState, advance_shroud, circle_scanlines,
     shroud_cell_center, shroud_cell_of, valid_player_mask, world_dist_to_shroud_cells,
 };
+pub use spawn::SpawnError;
 pub use turret::{
     TURRET_ALIGN_TOLERANCE_RAW, TURRET_COLUMNS_SNAPSHOT_FORMAT_VERSION,
     TURRET_DEFAULT_PITCH_RATE_RAW, TURRET_DEFAULT_RECENTER_TICKS, TURRET_DEFAULT_TURN_RATE_RAW,

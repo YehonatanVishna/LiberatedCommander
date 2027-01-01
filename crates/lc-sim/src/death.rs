@@ -449,6 +449,14 @@ impl LifecycleColumns {
         }
     }
 
+    pub(crate) fn align_to_arena(&mut self, arena: &EntityArena) -> Result<(), DeathError> {
+        if self.slots.len() > arena.slot_count() {
+            return Err(DeathError::Desynchronized);
+        }
+        self.slots.resize(arena.slot_count(), None);
+        Ok(())
+    }
+
     pub fn to_snapshot(&self, arena: &EntityArena) -> LifecycleColumnsSnapshot {
         let mut slots: Vec<Option<LifecycleSlotSnapshot>> = self
             .slots
