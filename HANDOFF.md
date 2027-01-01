@@ -1,9 +1,9 @@
 # HANDOFF NOTE — LiberatedCommander Godot 4 + Rust Rewrite (Phase 2 In Progress)
 
-**Date:** 2027-01-01
+**Date:** 2027-01-02
 **Branch:** `feature/gddot-rewrite` (local branch is ahead of `origin/feature/gddot-rewrite` by the unpushed `INC-P2-S` + `INC-P2-T` + `INC-P2-U` + `INC-P2-V` + `INC-P2-W` + `INC-P2-X` + `INC-P2-Y` + `INC-P2-Z` commits; do **not** force-push or modify `main` without explicit user request; only push if explicitly requested)
 **Base:** `main` (`7258b42d9`, local ahead 1 of `origin/main` — do **not** modify or push `main` without explicit user approval per `PLAN.md` §13.9)
-**Current HEAD:** this `HANDOFF.md` doc-only commit (parent: ledger `522e57e81`, code `62635785b`, spec clarifications `f4c1248cb`/`7ba919db3`, spec card `451cd0498`)
+**Current HEAD:** this `HANDOFF.md` doc-only commit (parent: previous HANDOFF `9df8bfb45`; ledger `522e57e81`, code `62635785b`, spec clarifications `f4c1248cb`/`7ba919db3`, spec card `451cd0498`)
 **Working tree:** CLEAN after this `HANDOFF.md` update (`INC-P2-S`, `INC-P2-T`, `INC-P2-U`, `INC-P2-V`, `INC-P2-W`, `INC-P2-X`, `INC-P2-Y`, and `INC-P2-Z` are landed locally, unpushed)
 
 ---
