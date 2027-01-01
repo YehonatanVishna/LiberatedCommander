@@ -110,6 +110,7 @@ Exactly 7 parameters (Clippy `too_many_arguments` threshold). Pure deterministic
    - `!arena.is_alive(id)` → `Err(InvalidUnit)`.
    - `components.owner(arena, id)` is `None` → `Err(Desynchronized)`.
    - `components.transform(arena, id)` is `None` → `Err(Desynchronized)`.
+   - `owner >= player_count` → `Err(Desynchronized)` (fail-closed owner-range parity with `World::from_snapshot` and the attack-target check in step 5; checked before ownership mismatch).
    - `owner != player` → `Err(UnitNotOwned)`.
    - `brains.get(arena, id)` is `None` → `Err(BrainNotAttached)`.
    - For every non-`Stop` order, validate on an owned **clone** of the attached `BrainState` (`let mut probe = brain.clone();`) without mutating the real brain:
@@ -258,6 +259,7 @@ Use a local helper to spawn an alive entity with transform/owner/health (no part
    - Assert exact `to_string()` for all 8 `OrderError` variants and that `&dyn std::error::Error` coercion works.
    - `dispatch_unit_order(99, 2, &[], UnitOrder::Stop, ...)` → `NoUnits` (empty units beats invalid player).
    - `dispatch_unit_order(2, 2, &[valid_unit], UnitOrder::Stop, ...)` → `InvalidPlayer`.
+   - Owner out of player range: spawn a unit owned by player 2 and dispatch player 0 with `player_count 2` → `Desynchronized` (checked before ownership mismatch).
    - Column desync: after spawning a valid unit, `arena.alloc()` adds an arena slot without components; dispatch with `[valid_unit]`, player 0, `player_count 2` → `Desynchronized` (beats unit-level errors).
    - Dead/nonexistent unit `EntityId::new(99, 1)` on a synced arena/components → `InvalidUnit`.
 2. `dispatch_move_and_attack_move_validate_and_update_brains`:
