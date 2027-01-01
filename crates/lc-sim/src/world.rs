@@ -2,7 +2,7 @@
 use std::collections::VecDeque;
 
 use lc_data::MapData;
-use lc_math::{CanonicalWriter, Fixed, LogicRng, xxhash64};
+use lc_math::{CanonicalWriter, Fixed, FixedVec2, LogicRng, xxhash64};
 use serde::{Deserialize, Serialize};
 
 use crate::brain::{BrainColumns, BrainColumnsSnapshot, BrainContext, BrainState};
@@ -20,6 +20,7 @@ use crate::execution::{
 };
 use crate::map_load::{MapLoadError, build_path_grid_from_map, build_shroud_grid_from_map};
 use crate::motion::{MotionColumns, MotionColumnsSnapshot, MotionState};
+use crate::orders::{UnitOrder, dispatch_unit_order};
 use crate::partition::{PartitionGrid, PartitionGridSnapshot, partition_cell_of};
 use crate::path_grid::{PathGrid, PathGridSnapshot};
 use crate::pathfinder::{MAX_EXPANSIONS_PER_TICK, Pathfinder, PathfinderSnapshot};
@@ -66,8 +67,75 @@ impl PlayerTreasury {
 /// Player commands queued for simulation and drained in canonical order at tick start.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SimCommand {
-    GrantCredits { player: u32, amount: u32 },
-    SpendCredits { player: u32, cost: u32 },
+    GrantCredits {
+        player: u32,
+        amount: u32,
+    },
+    SpendCredits {
+        player: u32,
+        cost: u32,
+    },
+    OrderMove {
+        player: u32,
+        units: Vec<EntityId>,
+        target_x_raw: i32,
+        target_y_raw: i32,
+    },
+    OrderAttackMove {
+        player: u32,
+        units: Vec<EntityId>,
+        target_x_raw: i32,
+        target_y_raw: i32,
+    },
+    OrderAttack {
+        player: u32,
+        units: Vec<EntityId>,
+        target: EntityId,
+    },
+    OrderStop {
+        player: u32,
+        units: Vec<EntityId>,
+    },
+    OrderGuard {
+        player: u32,
+        units: Vec<EntityId>,
+    },
+}
+
+impl SimCommand {
+    pub fn order_move(player: u32, units: Vec<EntityId>, target: FixedVec2) -> Self {
+        Self::OrderMove {
+            player,
+            units,
+            target_x_raw: target.x.to_raw(),
+            target_y_raw: target.y.to_raw(),
+        }
+    }
+
+    pub fn order_attack_move(player: u32, units: Vec<EntityId>, target: FixedVec2) -> Self {
+        Self::OrderAttackMove {
+            player,
+            units,
+            target_x_raw: target.x.to_raw(),
+            target_y_raw: target.y.to_raw(),
+        }
+    }
+
+    pub fn order_attack(player: u32, units: Vec<EntityId>, target: EntityId) -> Self {
+        Self::OrderAttack {
+            player,
+            units,
+            target,
+        }
+    }
+
+    pub fn order_stop(player: u32, units: Vec<EntityId>) -> Self {
+        Self::OrderStop { player, units }
+    }
+
+    pub fn order_guard(player: u32, units: Vec<EntityId>) -> Self {
+        Self::OrderGuard { player, units }
+    }
 }
 
 pub const SNAPSHOT_FORMAT_VERSION: u32 = 12;
@@ -333,6 +401,7 @@ impl World {
 
     pub fn step_tick(&mut self) {
         // Phase 1 of tick: drain commands in FIFO order.
+        let player_count = u32::try_from(self.treasuries.len()).unwrap_or(u32::MAX);
         while let Some(cmd) = self.command_queue.pop_front() {
             let applied = match cmd {
                 SimCommand::GrantCredits { player, amount } => {
@@ -349,6 +418,91 @@ impl World {
                         Some(t) => t.try_spend(cost),
                         None => false,
                     }
+                }
+                SimCommand::OrderMove {
+                    player,
+                    units,
+                    target_x_raw,
+                    target_y_raw,
+                } => {
+                    let order = UnitOrder::Move(FixedVec2::new(
+                        Fixed::from_raw(target_x_raw),
+                        Fixed::from_raw(target_y_raw),
+                    ));
+                    dispatch_unit_order(
+                        player,
+                        player_count,
+                        &units,
+                        order,
+                        &self.entities,
+                        &self.components,
+                        &mut self.brains,
+                    )
+                    .is_ok()
+                }
+                SimCommand::OrderAttackMove {
+                    player,
+                    units,
+                    target_x_raw,
+                    target_y_raw,
+                } => {
+                    let order = UnitOrder::AttackMove(FixedVec2::new(
+                        Fixed::from_raw(target_x_raw),
+                        Fixed::from_raw(target_y_raw),
+                    ));
+                    dispatch_unit_order(
+                        player,
+                        player_count,
+                        &units,
+                        order,
+                        &self.entities,
+                        &self.components,
+                        &mut self.brains,
+                    )
+                    .is_ok()
+                }
+                SimCommand::OrderAttack {
+                    player,
+                    units,
+                    target,
+                } => {
+                    let order = UnitOrder::Attack(target);
+                    dispatch_unit_order(
+                        player,
+                        player_count,
+                        &units,
+                        order,
+                        &self.entities,
+                        &self.components,
+                        &mut self.brains,
+                    )
+                    .is_ok()
+                }
+                SimCommand::OrderStop { player, units } => {
+                    let order = UnitOrder::Stop;
+                    dispatch_unit_order(
+                        player,
+                        player_count,
+                        &units,
+                        order,
+                        &self.entities,
+                        &self.components,
+                        &mut self.brains,
+                    )
+                    .is_ok()
+                }
+                SimCommand::OrderGuard { player, units } => {
+                    let order = UnitOrder::Guard;
+                    dispatch_unit_order(
+                        player,
+                        player_count,
+                        &units,
+                        order,
+                        &self.entities,
+                        &self.components,
+                        &mut self.brains,
+                    )
+                    .is_ok()
                 }
             };
             if applied {
@@ -677,6 +831,76 @@ impl World {
                     w.write_u8(2);
                     w.write_u32(*player);
                     w.write_u32(*cost);
+                }
+                SimCommand::OrderMove {
+                    player,
+                    units,
+                    target_x_raw,
+                    target_y_raw,
+                } => {
+                    w.write_u8(3);
+                    w.write_u32(*player);
+                    let count = u32::try_from(units.len()).unwrap_or(u32::MAX);
+                    w.write_u32(count);
+                    for u in units {
+                        w.write_u32(u.slot());
+                        w.write_u32(u.generation());
+                    }
+                    w.write_i32(*target_x_raw);
+                    w.write_i32(*target_y_raw);
+                }
+                SimCommand::OrderAttackMove {
+                    player,
+                    units,
+                    target_x_raw,
+                    target_y_raw,
+                } => {
+                    w.write_u8(4);
+                    w.write_u32(*player);
+                    let count = u32::try_from(units.len()).unwrap_or(u32::MAX);
+                    w.write_u32(count);
+                    for u in units {
+                        w.write_u32(u.slot());
+                        w.write_u32(u.generation());
+                    }
+                    w.write_i32(*target_x_raw);
+                    w.write_i32(*target_y_raw);
+                }
+                SimCommand::OrderAttack {
+                    player,
+                    units,
+                    target,
+                } => {
+                    w.write_u8(5);
+                    w.write_u32(*player);
+                    let count = u32::try_from(units.len()).unwrap_or(u32::MAX);
+                    w.write_u32(count);
+                    for u in units {
+                        w.write_u32(u.slot());
+                        w.write_u32(u.generation());
+                    }
+                    w.write_u32(target.slot());
+                    w.write_u32(target.generation());
+                }
+                SimCommand::OrderStop { player, units } => {
+                    w.write_u8(6);
+                    w.write_u32(*player);
+                    let count = u32::try_from(units.len()).unwrap_or(u32::MAX);
+                    w.write_u32(count);
+                    for u in units {
+                        w.write_u32(u.slot());
+                        w.write_u32(u.generation());
+                    }
+                }
+                SimCommand::OrderGuard { player, units } => {
+                    w.write_u8(7);
+                    w.write_u32(*player);
+                    let count = u32::try_from(units.len()).unwrap_or(u32::MAX);
+                    w.write_u32(count);
+                    for u in units {
+                        w.write_u32(u.slot());
+                        w.write_u32(u.generation());
+                    }
                 }
             }
         }

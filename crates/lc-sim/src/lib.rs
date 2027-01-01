@@ -14,6 +14,7 @@ mod execution;
 mod locomotor;
 mod map_load;
 mod motion;
+mod orders;
 mod partition;
 mod path_grid;
 mod path_ops;
@@ -84,6 +85,7 @@ pub use motion::{
     MotionColumnsSnapshot, MotionError, MotionSlotSnapshot, MotionState, MotionWaypointSnapshot,
     integrate_motion,
 };
+pub use orders::{OrderError, UnitOrder, dispatch_unit_order};
 pub use partition::{
     MAX_PARTITION_CELL, MIN_PARTITION_CELL, PARTITION_CELL_SIZE, PARTITION_CELL_SIZE_RAW,
     PARTITION_GRID_SNAPSHOT_FORMAT_VERSION, PartitionCell, PartitionCellSnapshot, PartitionError,
