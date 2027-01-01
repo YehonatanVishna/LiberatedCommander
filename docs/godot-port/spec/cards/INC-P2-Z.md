@@ -338,5 +338,5 @@ Metrics expected: non_test_diff_lines maybe ~600; tests_added 12; cargo_tests 34
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace` and `cargo test --workspace --release` (expect 355 passed, 0 failed, 0 ignored if 12 tests; exact count recorded in ledger)
-- `python3 scripts/review_guard.py --locked-manifest docs/godot-port/LOCKED_ORACLES.json` (expect 72 Rust files: 71 prior + `spawn.rs`)
+- `python3 scripts/review_guard.py --locked-manifest docs/godot-port/LOCKED_ORACLES.json` (expect 73 Rust files: 71 prior + `spawn.rs` + `p2z_spawn.rs`)
 - `git diff LICENSE.md` empty; `git status` no unrelated files.
