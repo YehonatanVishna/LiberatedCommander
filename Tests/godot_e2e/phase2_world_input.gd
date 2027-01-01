@@ -60,6 +60,16 @@ func _initialize() -> void:
             _fail("WorldInput missing method " + method_name)
             return
 
+    var sim_methods = [
+        "issue_context_order", "get_pending_command_count", "get_applied_command_count",
+        "get_rejected_command_count", "get_entity_brain_order", "get_entity_brain_order_target_slot",
+        "get_entity_brain_order_target_x_raw", "get_entity_brain_order_target_y_raw",
+    ]
+    for method_name in sim_methods:
+        if not _sim.has_method(method_name):
+            _fail("SimRoot missing method " + method_name)
+            return
+
     _catalog = ClassDB.instantiate("DataCatalog")
     root.add_child(_catalog)
     if not _catalog.load_data("res://data"):
@@ -72,6 +82,19 @@ func _initialize() -> void:
         _fail("debug scenario load failed")
         return
     _sim.set_paused(true)
+
+    if not _check(int(_sim.get_pending_command_count()) == 0, "initial pending not 0"): return
+    if not _check(int(_sim.get_applied_command_count()) == 0, "initial applied not 0"): return
+    if not _check(int(_sim.get_rejected_command_count()) == 0, "initial rejected not 0"): return
+    if not _check(str(_sim.get_entity_brain_order(0)) == "idle", "initial brain0 not idle"): return
+    if not _check(str(_sim.get_entity_brain_order(2)) == "move_to", "initial brain2 not move_to"): return
+    if not _check(int(_sim.get_entity_brain_order_target_x_raw(2)) == 950 * 65536, "initial brain2 target x"): return
+    if not _check(int(_sim.get_entity_brain_order_target_y_raw(2)) == 900 * 65536, "initial brain2 target y"): return
+    if not _check(str(_sim.get_entity_brain_order(1)) == "idle", "initial brain1 not idle"): return
+    if not _check(str(_sim.get_entity_brain_order(99)) == "", "initial brain99 not empty"): return
+    if not _check(int(_sim.get_entity_brain_order_target_slot(99)) == -1, "initial brain99 target slot"): return
+    if not _check(int(_sim.get_entity_brain_order_target_x_raw(99)) == 0, "initial brain99 target x"): return
+    if not _check(int(_sim.get_entity_brain_order_target_y_raw(99)) == 0, "initial brain99 target y"): return
 
     _step = 1
 
@@ -109,21 +132,43 @@ func _process(_delta: float) -> bool:
         _step = 6
         return false
     elif _step == 6:
-        if not _step6_camera_controls(): return true
+        if not _step6_context_order_errors(): return true
+        _sim.set_paused(false)
         _step = 7
+        _frame = 0
         return false
     elif _step == 7:
-        if not _step7_modal_routing(): return true
+        OS.delay_msec(35)
+        _frame += 1
+        if _frame < 8:
+            return false
+        _sim.set_paused(true)
+        if not _step7_first_drain_and_direct_attack(): return true
+        _sim.set_paused(false)
+        _step = 8
+        _frame = 0
+        return false
+    elif _step == 8:
+        OS.delay_msec(35)
+        _frame += 1
+        if _frame < 4:
+            return false
+        _sim.set_paused(true)
+        if not _step8_second_drain_and_camera(): return true
+        _step = 9
+        return false
+    elif _step == 9:
+        if not _step9_modal_routing(): return true
         if is_instance_valid(_unloaded):
             _unloaded.queue_free()
         if is_instance_valid(_loaded):
             _loaded.queue_free()
         if is_instance_valid(_main):
             _main.queue_free()
-        _step = 8
+        _step = 10
         _frame = 0
         return false
-    elif _step == 8:
+    elif _step == 10:
         _frame += 1
         if _frame < 3:
             return false
@@ -311,6 +356,7 @@ func _step5_context_orders() -> bool:
     var ground = _screen_at(700.0, 700.0)
 
     if not _check(_sel.select_slot(0), "select slot0 for context"): return false
+    if not _check(int(_sim.get_pending_command_count()) == 0, "context pending before first click not 0"): return false
     if not _check(_click(MOUSE_BUTTON_RIGHT, p1), "right click enemy failed"): return false
     if not _check(str(_wi.get_last_route()) == "ContextOrder", "right click route"): return false
     if not _check(int(_wi.get_last_pick_slot()) == 1, "right click pick"): return false
@@ -319,6 +365,7 @@ func _step5_context_orders() -> bool:
     if not _check(str(_sel.get_context_kind()) == "Attack", "enemy context not Attack: " + str(_sel.get_context_kind())): return false
     if not _check(int(_sel.get_context_target_slot()) == 1, "enemy context target slot"): return false
     if not _check(str(_wi.get_last_error()) == "", "enemy context error"): return false
+    if not _check(int(_sim.get_pending_command_count()) == 1, "enemy context pending not 1"): return false
 
     Input.action_press("force_attack")
     var force_ok = _click(MOUSE_BUTTON_RIGHT, p1)
@@ -326,6 +373,7 @@ func _step5_context_orders() -> bool:
     if not _check(force_ok, "force attack right click failed"): return false
     if not _check(str(_sel.get_context_kind()) == "ForceAttack", "force attack context: " + str(_sel.get_context_kind())): return false
     if not _check(int(_sel.get_context_target_slot()) == 1, "force attack target slot"): return false
+    if not _check(int(_sim.get_pending_command_count()) == 2, "force attack pending not 2"): return false
 
     if not _check(_click(MOUSE_BUTTON_RIGHT, ground), "right click ground failed"): return false
     if not _check(str(_wi.get_last_route()) == "ContextOrder", "ground click route"): return false
@@ -333,19 +381,82 @@ func _step5_context_orders() -> bool:
     if not _check(_wi.has_last_target(), "ground click has no target"): return false
     if not _check(_near(_wi.get_last_target_x(), 700.0, 5.0) and _near(_wi.get_last_target_y(), 700.0, 5.0), "ground target not near 700,700"): return false
     if not _check(str(_sel.get_context_kind()) == "Move", "ground context not Move: " + str(_sel.get_context_kind())): return false
+    if not _check(int(_sim.get_pending_command_count()) == 3, "ground move pending not 3"): return false
 
     _sel.set_attack_move_mode(true)
     var attack_move_ok = _click(MOUSE_BUTTON_RIGHT, ground)
     if not _check(attack_move_ok, "attack move right click failed"): return false
     if not _check(str(_sel.get_context_kind()) == "AttackMove", "attack move context: " + str(_sel.get_context_kind())): return false
+    if not _check(int(_sim.get_pending_command_count()) == 4, "attack move pending not 4"): return false
     _sel.set_attack_move_mode(false)
 
     _sel.clear_selection()
     if not _check(_click(MOUSE_BUTTON_RIGHT, ground), "right click cleared selection failed"): return false
     if not _check(str(_sel.get_context_kind()) == "None", "cleared selection context not None: " + str(_sel.get_context_kind())): return false
+    if not _check(int(_sim.get_pending_command_count()) == 4, "cleared selection pending changed"): return false
+    if not _check(str(_wi.get_last_error()) == "", "cleared selection error"): return false
     return true
 
-func _step6_camera_controls() -> bool:
+func _step6_context_order_errors() -> bool:
+    # Paused error-path checks.
+    if not _check(_sim.issue_context_order("Bogus", PackedInt32Array([]), -1, 0.0, 0.0, 0) == false, "bogus issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "unknown context order kind", "bogus issue error: " + str(_sim.get_last_error())): return false
+    if not _check(int(_sim.get_pending_command_count()) == 4, "bogus issue pending changed"): return false
+    if not _check(int(_sim.get_rejected_command_count()) == 0, "bogus issue rejected changed"): return false
+
+    if not _check(_sim.issue_context_order("None", PackedInt32Array([]), -1, 0.0, 0.0, 9) == true, "none issue expected true"): return false
+    if not _check(str(_sim.get_last_error()) == "", "none issue error: " + str(_sim.get_last_error())): return false
+    if not _check(int(_sim.get_pending_command_count()) == 4, "none issue pending changed"): return false
+
+    if not _check(_sim.issue_context_order("Capture", PackedInt32Array([]), -1, 0.0, 0.0, 0) == false, "capture issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "context order is not supported by simulation", "capture issue error"): return false
+
+    if not _check(_sim.issue_context_order("Move", PackedInt32Array([]), -1, 700.0, 700.0, 0) == false, "move empty issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "context order has no units", "move empty issue error"): return false
+
+    if not _check(_sim.issue_context_order("Move", PackedInt32Array([0]), -1, NAN, 700.0, 0) == false, "move nan issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "context order target coordinate is invalid", "move nan issue error"): return false
+
+    if not _check(_sim.issue_context_order("Move", PackedInt32Array([0]), -1, 700.0, 700.0, 9) == false, "move bad player issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "invalid local player", "move bad player issue error"): return false
+
+    if not _check(_sim.issue_context_order("Attack", PackedInt32Array([0]), -1, 0.0, 0.0, 0) == false, "attack bad target issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "context order target is invalid", "attack bad target issue error"): return false
+
+    if not _check(_sim.issue_context_order("Attack", PackedInt32Array([0]), 99, 0.0, 0.0, 0) == false, "attack missing target issue expected false"): return false
+    if not _check(str(_sim.get_last_error()) == "context order target is invalid", "attack missing target issue error"): return false
+    return true
+
+func _step7_first_drain_and_direct_attack() -> bool:
+    if not _check(int(_sim.get_tick()) > 0, "drain tick not > 0"): return false
+    if not _check(int(_sim.get_pending_command_count()) == 0, "drain pending not 0"): return false
+    if not _check(int(_sim.get_applied_command_count()) == 4, "drain applied not 4"): return false
+    if not _check(int(_sim.get_rejected_command_count()) == 0, "drain rejected not 0"): return false
+    if not _check(str(_sim.get_entity_brain_order(0)) == "attack_move", "drain brain0 not attack_move: " + str(_sim.get_entity_brain_order(0))): return false
+    if not _check(int(_sim.get_entity_brain_order_target_slot(0)) == -1, "drain brain0 target slot"): return false
+    var x_raw = int(_sim.get_entity_brain_order_target_x_raw(0))
+    var y_raw = int(_sim.get_entity_brain_order_target_y_raw(0))
+    if not _check(abs(x_raw - 700 * 65536) <= 10 * 65536, "drain brain0 target x raw"): return false
+    if not _check(abs(y_raw - 700 * 65536) <= 10 * 65536, "drain brain0 target y raw"): return false
+
+    # Direct valid issuance filtering.
+    if not _check(_sim.issue_context_order("Attack", PackedInt32Array([0, 1, 99]), 1, 0.0, 0.0, 0) == true, "direct attack issue expected true"): return false
+    if not _check(str(_sim.get_last_error()) == "", "direct attack issue error"): return false
+    if not _check(int(_sim.get_pending_command_count()) == 1, "direct attack pending not 1"): return false
+    return true
+
+func _step8_second_drain_and_camera() -> bool:
+    if not _check(int(_sim.get_pending_command_count()) == 0, "direct drain pending not 0"): return false
+    if not _check(int(_sim.get_applied_command_count()) == 5, "direct drain applied not 5"): return false
+    if not _check(int(_sim.get_rejected_command_count()) == 0, "direct drain rejected not 0"): return false
+    # Debug scenario shroud never reveals slot1, so phase 5 clears the invisible AttackTarget to Idle.
+    if not _check(str(_sim.get_entity_brain_order(0)) == "idle", "direct brain0 not idle: " + str(_sim.get_entity_brain_order(0))): return false
+    if not _check(int(_sim.get_entity_brain_order_target_slot(0)) == -1, "direct brain0 target slot"): return false
+    if not _check(int(_sim.get_entity_brain_order_target_x_raw(0)) == 0, "direct brain0 target x"): return false
+    if not _check(int(_sim.get_entity_brain_order_target_y_raw(0)) == 0, "direct brain0 target y"): return false
+    return _step_camera_controls()
+
+func _step_camera_controls() -> bool:
     var previous_route = str(_wi.get_last_route())
     var previous_pick = int(_wi.get_last_pick_slot())
     var previous_has_target = _wi.has_last_target()
@@ -378,7 +489,7 @@ func _step6_camera_controls() -> bool:
     if not _check(str(_wi.get_last_error()) == "", "right drag pan error"): return false
     return true
 
-func _step7_modal_routing() -> bool:
+func _step9_modal_routing() -> bool:
     if not _check(_sel.select_slot(0), "select slot0 for modal"): return false
     if not _check(_ic.set_input_mode("Placement"), "set Placement mode"): return false
     if not _check(_click(MOUSE_BUTTON_LEFT, Vector2(300.0, 300.0)), "modal left click failed"): return false

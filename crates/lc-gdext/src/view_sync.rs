@@ -14,9 +14,10 @@ use godot::tools::try_load;
 use lc_data::{GameDatabase, ObjectsTable};
 use lc_math::{Angle, Fixed, FixedVec2};
 use lc_sim::{
-    ArmorId, DamageableState, EntityId, EntityTransform, LocomotorKind, MAX_ENTITY_SLOTS,
-    MotionSlotSnapshot, MotionWaypointSnapshot, PartitionGrid, TurretConfigSnapshot,
-    TurretSlotSnapshot, World,
+    ArmorId, BRAIN_DEFAULT_GUARD_RANGE_RAW, BRAIN_DEFAULT_VISION_RANGE_RAW, BrainConfigSnapshot,
+    BrainOrderSnapshot, BrainSlotSnapshot, DamageableState, EntityId, EntityTransform,
+    LocomotorKind, MAX_ENTITY_SLOTS, MotionSlotSnapshot, MotionWaypointSnapshot, PartitionGrid,
+    TurretConfigSnapshot, TurretSlotSnapshot, World,
 };
 
 use crate::SimRoot;
@@ -1020,7 +1021,59 @@ pub fn build_debug_world(base_world: &World, objects: &ObjectsTable) -> Result<W
     snap.physics.slots = vec![None; 4];
     snap.weapons.slots = vec![None; 4];
     snap.turrets.slots = vec![None; 4];
-    snap.brains.slots = vec![None; 4];
+    snap.brains.slots = vec![
+        Some(BrainSlotSnapshot {
+            owner_generation: 1,
+            config: BrainConfigSnapshot {
+                vision_range_raw: BRAIN_DEFAULT_VISION_RANGE_RAW,
+                guard_range_raw: BRAIN_DEFAULT_GUARD_RANGE_RAW,
+                auto_acquire: true,
+                can_move: true,
+                weapon_slot: 0,
+            },
+            order: BrainOrderSnapshot::Idle,
+            acquired_target: None,
+        }),
+        Some(BrainSlotSnapshot {
+            owner_generation: 1,
+            config: BrainConfigSnapshot {
+                vision_range_raw: BRAIN_DEFAULT_VISION_RANGE_RAW,
+                guard_range_raw: BRAIN_DEFAULT_GUARD_RANGE_RAW,
+                auto_acquire: true,
+                can_move: true,
+                weapon_slot: 0,
+            },
+            order: BrainOrderSnapshot::Idle,
+            acquired_target: None,
+        }),
+        Some(BrainSlotSnapshot {
+            owner_generation: 1,
+            config: BrainConfigSnapshot {
+                vision_range_raw: BRAIN_DEFAULT_VISION_RANGE_RAW,
+                guard_range_raw: BRAIN_DEFAULT_GUARD_RANGE_RAW,
+                auto_acquire: true,
+                can_move: true,
+                weapon_slot: 0,
+            },
+            order: BrainOrderSnapshot::MoveTo {
+                x: 950 << 16,
+                y: 900 << 16,
+            },
+            acquired_target: None,
+        }),
+        Some(BrainSlotSnapshot {
+            owner_generation: 1,
+            config: BrainConfigSnapshot {
+                vision_range_raw: BRAIN_DEFAULT_VISION_RANGE_RAW,
+                guard_range_raw: BRAIN_DEFAULT_GUARD_RANGE_RAW,
+                auto_acquire: true,
+                can_move: true,
+                weapon_slot: 0,
+            },
+            order: BrainOrderSnapshot::Idle,
+            acquired_target: None,
+        }),
+    ];
     snap.lifecycles.slots = vec![None; 4];
     snap.vision.slots = vec![None; 4];
 
@@ -1731,6 +1784,51 @@ mod tests {
         assert_eq!(interpolated, previous);
         let interpolated = interpolate_pose(&previous, &current, 1.0);
         assert_eq!(interpolated, current);
+        Ok(())
+    }
+
+    #[test]
+    fn debug_world_attaches_order_ready_brains() -> Result<(), String> {
+        let dustbowl = parse_dustbowl()?;
+        let base = SimWorld::from_map(0x4C43_2026_0000_0001, 2, 10_000, &dustbowl)
+            .map_err(|error| error.to_string())?;
+        let objects = parse_objects()?;
+        let world = build_debug_world(&base, &objects).map_err(|error| error.to_string())?;
+        let ids: Vec<EntityId> = world.live_entities().collect();
+        assert_eq!(ids.len(), 4);
+        for id in &ids {
+            assert!(world.entity_brain(*id).is_some());
+        }
+        for id in &ids {
+            let brain = world.entity_brain(*id).ok_or("missing brain")?;
+            assert_eq!(
+                brain.config().vision_range,
+                Fixed::from_raw(BRAIN_DEFAULT_VISION_RANGE_RAW)
+            );
+            assert_eq!(
+                brain.config().guard_range,
+                Fixed::from_raw(BRAIN_DEFAULT_GUARD_RANGE_RAW)
+            );
+            assert!(brain.config().auto_acquire);
+            assert!(brain.config().can_move);
+            assert_eq!(brain.config().weapon_slot, lc_sim::WeaponSlotIndex::Primary);
+            assert!(brain.acquired_target().is_none());
+        }
+        let brain0 = world.entity_brain(ids[0]).ok_or("missing brain 0")?;
+        assert_eq!(brain0.order(), lc_sim::BrainOrder::Idle);
+        let brain1 = world.entity_brain(ids[1]).ok_or("missing brain 1")?;
+        assert_eq!(brain1.order(), lc_sim::BrainOrder::Idle);
+        let brain2 = world.entity_brain(ids[2]).ok_or("missing brain 2")?;
+        assert_eq!(
+            brain2.order(),
+            lc_sim::BrainOrder::MoveTo(FixedVec2::new(Fixed::from_int(950), Fixed::from_int(900)))
+        );
+        if let lc_sim::BrainOrder::MoveTo(point) = brain2.order() {
+            assert_eq!(point.x.to_raw(), 950 << 16);
+            assert_eq!(point.y.to_raw(), 900 << 16);
+        }
+        let brain3 = world.entity_brain(ids[3]).ok_or("missing brain 3")?;
+        assert_eq!(brain3.order(), lc_sim::BrainOrder::Idle);
         Ok(())
     }
 }

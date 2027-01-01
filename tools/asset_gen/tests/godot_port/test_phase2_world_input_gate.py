@@ -191,6 +191,20 @@ class Phase2WorldInputGateTests(unittest.TestCase):
             "get_last_target_x",
             "get_last_target_y",
             "get_last_error",
+            "issue_context_order",
+            "get_pending_command_count",
+            "get_applied_command_count",
+            "get_rejected_command_count",
+            "get_entity_brain_order",
+            "get_entity_brain_order_target_slot",
+            "get_entity_brain_order_target_x_raw",
+            "get_entity_brain_order_target_y_raw",
+            '"unknown context order kind"',
+            '"context order is not supported by simulation"',
+            '"context order has no units"',
+            '"context order target coordinate is invalid"',
+            '"invalid local player"',
+            '"context order target is invalid"',
             "load_debug_scenario_from_catalog",
             "queue_free()",
             "quit(1)",
@@ -239,6 +253,14 @@ class Phase2WorldInputGateTests(unittest.TestCase):
             self.assertNotIn("std::fs", rust)
             self.assertNotIn("fs::", rust)
 
+        context_orders_rust_path = REPO_ROOT / "crates" / "lc-gdext" / "src" / "context_orders.rs"
+        if context_orders_rust_path.is_file():
+            context_orders_rust = context_orders_rust_path.read_text(encoding="utf-8")
+            self.assertTrue(
+                context_orders_rust.startswith("// SPDX-License-Identifier: GPL-3.0-or-later")
+            )
+            self.assertNotIn("std::fs", context_orders_rust)
+            self.assertNotIn("fs::", context_orders_rust)
         driver = (
             REPO_ROOT / "scripts" / "run_godot_phase2_world_input_gate.py"
         ).read_text(encoding="utf-8")
@@ -265,6 +287,9 @@ class Phase2WorldInputGateTests(unittest.TestCase):
         ]
         if rust_path.is_file():
             new_files.append(rust_path)
+        context_orders_path = REPO_ROOT / "crates" / "lc-gdext" / "src" / "context_orders.rs"
+        if context_orders_path.is_file():
+            new_files.append(context_orders_path)
         for path in new_files:
             text = path.read_text(encoding="utf-8")
             header_lines = [line.strip() for line in text.splitlines()[:2]]

@@ -2,28 +2,32 @@
 //! Godot 4 GDExtension entry crate bridging `lc-sim` to Godot nodes.
 
 mod camera_rig;
+mod context_orders;
 mod data_catalog;
 mod input_controller;
 mod map_view;
 mod selection;
 mod view_sync;
 mod world_input;
-use godot::classes::{INode3D, Label3D, Node3D};
-use godot::obj::WithBaseField;
-use godot::prelude::*;
-use lc_sim::World;
-
 pub use camera_rig::{
     CAMERA_DEGREES_PER_TURN, CameraMapData, CameraPose, CameraRig, CameraRigError, CameraSettings,
     CameraState, MAX_CAMERA_COORD_ABS, parse_plain_decimal_f64,
 };
+pub use context_orders::{
+    ContextOrderError, ORDER_COORD_SCALE, build_context_order_command, collect_controllable_slots,
+    live_entity_for_slot, live_unit_ids_for_slots, parse_context_order_kind, world_coord_to_raw,
+};
 pub use data_catalog::DataCatalog;
+use godot::classes::{INode3D, Label3D, Node3D};
+use godot::obj::WithBaseField;
+use godot::prelude::*;
 pub use input_controller::{
     ClickDragThresholds, INPUT_DEFAULTS_SCHEMA_VERSION, InputBinding, InputController,
     InputControllerError, InputDefaultsConfig, InputMode, InputModifiers, InputRouteDecision,
     InputSeedAction, InputSeedPlan, PointerButton, PointerGesture, build_input_seed_plan,
     classify_click_or_drag, parse_input_key, parse_input_modifiers, resolve_pointer_route,
 };
+use lc_sim::{BrainOrder, World};
 pub use map_view::{
     MAX_WATER_COORD_ABS, MAX_WATER_POLYGON_POINTS, MAX_WATER_POLYGONS, MAX_WATER_SURFACE_Z_ABS,
     MapView, MapViewError, TERRAIN_CHUNK_CELLS, TERRAIN_NORMAL_Y, TERRAIN_UV_WORLD_UNITS,
@@ -142,6 +146,78 @@ impl SimRoot {
     }
 
     #[func]
+    pub fn get_pending_command_count(&self) -> i64 {
+        i64::try_from(self.world.pending_commands()).unwrap_or(i64::MAX)
+    }
+
+    #[func]
+    pub fn get_applied_command_count(&self) -> i64 {
+        i64::try_from(self.world.applied_commands()).unwrap_or(i64::MAX)
+    }
+
+    #[func]
+    pub fn get_rejected_command_count(&self) -> i64 {
+        i64::try_from(self.world.rejected_commands()).unwrap_or(i64::MAX)
+    }
+
+    #[func]
+    pub fn get_entity_brain_order(&self, slot: i64) -> GString {
+        let Some(id) = live_entity_for_slot(&self.world, slot) else {
+            return GString::from("");
+        };
+        let Some(brain) = self.world.entity_brain(id) else {
+            return GString::from("");
+        };
+        GString::from(brain.order().as_str())
+    }
+
+    #[func]
+    pub fn get_entity_brain_order_target_slot(&self, slot: i64) -> i64 {
+        let Some(id) = live_entity_for_slot(&self.world, slot) else {
+            return -1;
+        };
+        let Some(brain) = self.world.entity_brain(id) else {
+            return -1;
+        };
+        match brain.order() {
+            BrainOrder::AttackTarget(target) => i64::from(target.slot()),
+            _ => -1,
+        }
+    }
+
+    #[func]
+    pub fn get_entity_brain_order_target_x_raw(&self, slot: i64) -> i64 {
+        let Some(id) = live_entity_for_slot(&self.world, slot) else {
+            return 0;
+        };
+        let Some(brain) = self.world.entity_brain(id) else {
+            return 0;
+        };
+        match brain.order() {
+            BrainOrder::MoveTo(point)
+            | BrainOrder::AttackMove(point)
+            | BrainOrder::Guard(point) => i64::from(point.x.to_raw()),
+            _ => 0,
+        }
+    }
+
+    #[func]
+    pub fn get_entity_brain_order_target_y_raw(&self, slot: i64) -> i64 {
+        let Some(id) = live_entity_for_slot(&self.world, slot) else {
+            return 0;
+        };
+        let Some(brain) = self.world.entity_brain(id) else {
+            return 0;
+        };
+        match brain.order() {
+            BrainOrder::MoveTo(point)
+            | BrainOrder::AttackMove(point)
+            | BrainOrder::Guard(point) => i64::from(point.y.to_raw()),
+            _ => 0,
+        }
+    }
+
+    #[func]
     pub fn load_map_from_catalog(&mut self, catalog: Gd<DataCatalog>, map_id: GString) -> bool {
         let map_id = map_id.to_string();
         let map = {
@@ -182,6 +258,86 @@ impl SimRoot {
             Err(error) => {
                 self.last_error = format!("failed to load map world: {error}");
                 false
+            }
+        }
+    }
+
+    #[func]
+    pub fn issue_context_order(
+        &mut self,
+        kind: GString,
+        unit_slots: PackedInt32Array,
+        target_slot: i64,
+        target_x: f64,
+        target_y: f64,
+        local_player: i64,
+    ) -> bool {
+        let kind_name = kind.to_string();
+        let Some(parsed) = parse_context_order_kind(kind_name.as_str()) else {
+            self.last_error = ContextOrderError::UnknownKind.to_string();
+            return false;
+        };
+
+        if parsed == ContextOrderKind::None {
+            self.last_error.clear();
+            return true;
+        }
+
+        let player = match u32::try_from(local_player) {
+            Ok(value) => value,
+            Err(_) => {
+                self.last_error = ContextOrderError::InvalidPlayer.to_string();
+                return false;
+            }
+        };
+        if self.world.treasury_credits(player).is_none() {
+            self.last_error = ContextOrderError::InvalidPlayer.to_string();
+            return false;
+        }
+
+        let selected_slots: Vec<u32> = unit_slots
+            .as_slice()
+            .iter()
+            .filter_map(|raw| u32::try_from(*raw).ok())
+            .collect();
+        let units = live_unit_ids_for_slots(&self.world, &selected_slots, player);
+
+        let target_entity = if matches!(
+            parsed,
+            ContextOrderKind::Attack | ContextOrderKind::ForceAttack
+        ) {
+            live_entity_for_slot(&self.world, target_slot)
+        } else {
+            None
+        };
+
+        let command = match build_context_order_command(
+            parsed,
+            player,
+            units,
+            target_entity,
+            Some((target_x, target_y)),
+        ) {
+            Ok(value) => value,
+            Err(error) => {
+                self.last_error = error.to_string();
+                return false;
+            }
+        };
+
+        match command {
+            None => {
+                self.last_error.clear();
+                true
+            }
+            Some(command) => {
+                if self.world.enqueue_command(command) {
+                    self.last_error.clear();
+                    true
+                } else {
+                    self.last_error = ContextOrderError::QueueFull.to_string();
+                    false
+                }
             }
         }
     }

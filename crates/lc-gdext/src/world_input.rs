@@ -10,6 +10,7 @@ use godot::prelude::*;
 
 use crate::SimRoot;
 use crate::camera_rig::CameraRig;
+use crate::context_orders::collect_controllable_slots;
 use crate::data_catalog::DataCatalog;
 use crate::input_controller::{InputController, InputRouteDecision, PointerButton};
 use crate::map_view::MapView;
@@ -636,7 +637,7 @@ impl WorldInput {
                 return false;
             }
         };
-        let Some(sim) = self.base().try_get_node_as::<SimRoot>("../SimRoot") else {
+        let Some(mut sim) = self.base().try_get_node_as::<SimRoot>("../SimRoot") else {
             self.last_error = "missing SimRoot sibling".to_string();
             return false;
         };
@@ -648,15 +649,66 @@ impl WorldInput {
             return false;
         };
         let resolved = sel.bind_mut().resolve_context(
-            sim,
-            catalog,
+            sim.clone(),
+            catalog.clone(),
             hovered_slot,
             has_terrain_target,
             i64::from(self.local_player),
             force_attack,
         );
-        if resolved.to_string().is_empty() {
+        let resolved_text = resolved.to_string();
+        if resolved_text.is_empty() {
             let error = sel.bind().get_last_error();
+            self.last_error = error.to_string();
+            return false;
+        }
+
+        let (selected_slots_raw, target_slot) = {
+            let sel_ref = sel.bind();
+            (
+                sel_ref.get_selected_slots(),
+                sel_ref.get_context_target_slot(),
+            )
+        };
+        let selected_slots: Vec<u32> = selected_slots_raw
+            .as_slice()
+            .iter()
+            .filter_map(|raw| u32::try_from(*raw).ok())
+            .collect();
+
+        let controllable_slots = {
+            let catalog_ref = catalog.bind();
+            let Some(db) = catalog_ref.database() else {
+                self.last_error = "data catalog has no loaded database".to_string();
+                return false;
+            };
+            let sim_ref = sim.bind();
+            collect_controllable_slots(
+                &db.objects,
+                sim_ref.world(),
+                &selected_slots,
+                self.local_player,
+            )
+        };
+
+        let controllable_packed: PackedInt32Array = controllable_slots
+            .iter()
+            .filter_map(|slot| i32::try_from(*slot).ok())
+            .collect();
+
+        let target_x = terrain_target.map(|target| target.0).unwrap_or(0.0);
+        let target_y = terrain_target.map(|target| target.1).unwrap_or(0.0);
+
+        let ok = sim.bind_mut().issue_context_order(
+            GString::from(resolved_text.as_str()),
+            controllable_packed,
+            target_slot,
+            target_x,
+            target_y,
+            i64::from(self.local_player),
+        );
+        if !ok {
+            let error = sim.bind().get_last_error();
             self.last_error = error.to_string();
             return false;
         }

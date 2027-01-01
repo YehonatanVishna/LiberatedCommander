@@ -279,6 +279,14 @@ impl World {
         self.command_queue.len()
     }
 
+    pub const fn applied_commands(&self) -> u64 {
+        self.applied_commands
+    }
+
+    pub const fn rejected_commands(&self) -> u64 {
+        self.rejected_commands
+    }
+
     pub fn entity_is_alive(&self, id: EntityId) -> bool {
         self.entities.is_alive(id)
     }
@@ -1084,5 +1092,26 @@ mod tests {
         }
         assert!(!world.enqueue_command(cmd));
         assert_eq!(world.pending_commands(), MAX_PENDING_COMMANDS);
+    }
+
+    #[test]
+    fn world_command_count_getters_match_snapshot() -> Result<(), String> {
+        let mut world = World::new(42, 2, 100);
+        assert_eq!(world.applied_commands(), 0);
+        assert_eq!(world.rejected_commands(), 0);
+        assert_eq!(world.pending_commands(), 0);
+        assert!(world.enqueue_command(SimCommand::GrantCredits {
+            player: 0,
+            amount: 5,
+        }));
+        assert!(world.enqueue_command(SimCommand::SpendCredits { player: 9, cost: 1 }));
+        world.step_tick();
+        assert_eq!(world.applied_commands(), 1);
+        assert_eq!(world.rejected_commands(), 1);
+        assert_eq!(world.pending_commands(), 0);
+        let snapshot = world.to_snapshot();
+        assert_eq!(world.applied_commands(), snapshot.applied_commands);
+        assert_eq!(world.rejected_commands(), snapshot.rejected_commands);
+        Ok(())
     }
 }
